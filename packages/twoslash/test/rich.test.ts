@@ -1,3 +1,4 @@
+import type { ShikiTransformer } from 'shiki'
 import { codeToHtml } from 'shiki'
 import { expect, it } from 'vitest'
 import { rendererRich, transformerTwoslash } from '../src'
@@ -231,4 +232,101 @@ Number.parseInt(todo.title, 10);
 
   await expect(styleTag + htmlWithSeparateLine + colorToggle)
     .toMatchFileSnapshot('./out/rich/line-query.html')
+})
+
+function createCachingRenderer(): ReturnType<typeof rendererRich> {
+  return rendererRich({
+    hast: {
+      // Mutates the highlighted nodes in place, so a node shared between popups would get the class twice
+      popupTypes: {
+        children: (nodes) => {
+          for (const node of nodes) {
+            if (node.type === 'element')
+              node.properties.class = [node.properties.class, 'mutated'].filter(Boolean).join(' ')
+          }
+          return nodes
+        },
+      },
+    },
+  })
+}
+
+it('repeated hover types', async () => {
+  const code = `const a = 'hello'.toUpperCase()\nconst b = 'world'.toUpperCase()`
+  const transformer = transformerTwoslash({
+    langs: ['ts', 'tsx', 'js'],
+    renderer: createCachingRenderer(),
+  })
+
+  const blocks: string[] = []
+  for (const [lang, theme] of [
+    ['ts', 'vitesse-light'],
+    ['ts', 'vitesse-dark'],
+    ['ts', 'vitesse-light'],
+    ['js', 'vitesse-light'],
+    ['tsx', 'vitesse-light'],
+  ]) {
+    blocks.push(await codeToHtml(code, {
+      lang,
+      theme,
+      transformers: [transformer],
+    }))
+  }
+
+  await expect(styleTag + blocks.join('\n')).toMatchFileSnapshot('./out/rich/repeated-types.html')
+})
+
+it('repeated hover types are highlighted once', async () => {
+  let highlights = 0
+  const countHighlights: ShikiTransformer = {
+    code() {
+      const codeToHast = this.codeToHast
+      this.codeToHast = (code, options) => {
+        highlights++
+        return codeToHast(code, options)
+      }
+    },
+  }
+  const transformer = transformerTwoslash({
+    renderer: createCachingRenderer(),
+  })
+
+  const counts: number[] = []
+  for (let i = 0; i < 2; i++) {
+    highlights = 0
+    // Every block gets new option objects, as VitePress builds them
+    await codeToHtml(`const a = 'hello'.toUpperCase()\nconst b = 'world'.toUpperCase()`, {
+      lang: 'ts',
+      themes: { light: 'vitesse-light', dark: 'vitesse-dark' },
+      colorReplacements: {
+        'vitesse-light': { '#ffffff': '#fafafa' },
+        'vitesse-dark': { '#121212': '#1b1b1f' },
+      },
+      transformers: [countHighlights, transformer],
+    })
+    counts.push(highlights)
+  }
+
+  // `a`, `b` and `toUpperCase` in the first block, then nothing new
+  expect(counts).toEqual([3, 0])
+})
+
+it('popups leave out the code block\'s data', async () => {
+  const code = `const todo = { title: 'Hello', done: false }`
+  function render(data?: Record<string, unknown>): Promise<string> {
+    return codeToHtml(code, {
+      lang: 'ts',
+      theme: 'vitesse-light',
+      data,
+      transformers: [
+        transformerTwoslash({
+          renderer: rendererRich(),
+        }),
+      ],
+    })
+  }
+
+  expect(await render({
+    fn() {},
+  })).toBe(await render())
 })
