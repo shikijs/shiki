@@ -1,5 +1,5 @@
 import type { ShikiTransformer } from 'shiki'
-import { codeToHtml } from 'shiki'
+import { codeToHtml, getSingletonHighlighter } from 'shiki'
 import { expect, it } from 'vitest'
 import { rendererRich, transformerTwoslash } from '../src'
 
@@ -309,6 +309,45 @@ it('repeated hover types are highlighted once', async () => {
 
   // `a`, `b` and `toUpperCase` in the first block, then nothing new
   expect(counts).toEqual([3, 0])
+})
+
+it('repeated hover types are reused per grammar state object', async () => {
+  let highlights = 0
+  const countHighlights: ShikiTransformer = {
+    code() {
+      const codeToHast = this.codeToHast
+      this.codeToHast = (code, options) => {
+        highlights++
+        return codeToHast(code, options)
+      }
+    },
+  }
+  const transformer = transformerTwoslash({
+    renderer: createCachingRenderer(),
+  })
+
+  const stateOptions = { lang: 'ts', theme: 'vitesse-light' } as const
+  const highlighter = await getSingletonHighlighter({
+    langs: ['ts'],
+    themes: ['vitesse-light'],
+  })
+  const state = highlighter.getLastGrammarState('let x = 1', stateOptions)
+  // Equal to `state` by value, but a different object
+  const equalState = highlighter.getLastGrammarState('let x = 1', stateOptions)
+
+  const counts: number[] = []
+  for (const grammarState of [state, state, equalState]) {
+    highlights = 0
+    await codeToHtml(`const a = 'hello'.toUpperCase()\nconst b = 'world'.toUpperCase()`, {
+      ...stateOptions,
+      grammarState,
+      transformers: [countHighlights, transformer],
+    })
+    counts.push(highlights)
+  }
+
+  // Grammar states are compared by identity, so only the same object reuses results
+  expect(counts).toEqual([3, 0, 3])
 })
 
 it('popups leave out the code block\'s data', async () => {
