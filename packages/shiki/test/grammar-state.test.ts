@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createHighlighter, hastToHtml } from '../src'
 
 it('getLastGrammarState', async () => {
@@ -70,6 +70,7 @@ it('getLastGrammarState', async () => {
           ],
         },
         "rootStyle": undefined,
+        "stoppedEarly": false,
         "themeName": "vitesse-light",
         "tokens": [
           [
@@ -150,6 +151,7 @@ it('getLastGrammarState', async () => {
         ],
       },
       "rootStyle": undefined,
+      "stoppedEarly": false,
       "themeName": "vitesse-light",
       "tokens": [
         [
@@ -354,5 +356,58 @@ describe('errors', () => {
       grammarState: state,
     }))
       .toThrowErrorMatchingInlineSnapshot(`[ShikiError: Grammar state themes "vitesse-light" do not contain highlight theme "vitesse-dark"]`)
+  })
+})
+
+describe('stoppedEarly', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  // Each call to Date.now() moves 1s forward, so tokenizing a line stops at its first time check.
+  function slowClock(): void {
+    let now = 0
+    vi.spyOn(Date, 'now').mockImplementation(() => now += 1000)
+  }
+
+  it('is false when every line finishes', async () => {
+    using shiki = await createHighlighter({
+      themes: ['vitesse-light', 'vitesse-dark'],
+      langs: ['typescript'],
+    })
+
+    expect(shiki.codeToTokens('let a = 1', { lang: 'typescript', theme: 'vitesse-light' }).stoppedEarly).toBe(false)
+    expect(shiki.codeToTokens('let a = 1', {
+      lang: 'typescript',
+      themes: { light: 'vitesse-light', dark: 'vitesse-dark' },
+    }).stoppedEarly).toBe(false)
+  })
+
+  it('is true when a line hits tokenizeTimeLimit, with one theme or several', async () => {
+    using shiki = await createHighlighter({
+      themes: ['vitesse-light', 'vitesse-dark'],
+      langs: ['typescript'],
+    })
+    slowClock()
+
+    const single = shiki.codeToTokens('let a = 1', { lang: 'typescript', theme: 'vitesse-light' })
+    expect(single.stoppedEarly).toBe(true)
+    expect(single.grammarState?.stoppedEarly).toBe(true)
+    expect(shiki.codeToTokens('let a = 1', {
+      lang: 'typescript',
+      themes: { light: 'vitesse-light', dark: 'vitesse-dark' },
+    }).stoppedEarly).toBe(true)
+  })
+
+  it('carries over through grammarState', async () => {
+    using shiki = await createHighlighter({
+      themes: ['vitesse-light'],
+      langs: ['typescript'],
+    })
+    slowClock()
+    const grammarState = shiki.getLastGrammarState('let a = 1', { lang: 'typescript', theme: 'vitesse-light' })
+    vi.restoreAllMocks()
+
+    expect(shiki.codeToTokens('let b = 2', { lang: 'typescript', theme: 'vitesse-light', grammarState }).stoppedEarly).toBe(true)
   })
 })

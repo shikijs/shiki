@@ -23,7 +23,7 @@ interface GrammarInternals {
     getDefaults: () => { fontStyle: number, foregroundId: number, backgroundId: number }
     themeMatch: (scopePath: any) => { fontStyle: number, foregroundId: number, backgroundId: number } | null
   }
-  tokenizeLine: (line: string, prevState: StateStack, timeLimit?: number) => { tokens: IToken[], ruleStack: StateStack }
+  tokenizeLine: (line: string, prevState: StateStack, timeLimit?: number) => { tokens: IToken[], ruleStack: StateStack, stoppedEarly: boolean }
 }
 
 /**
@@ -112,6 +112,7 @@ export function tokenizeWithThemes(
   if (lines.some(isLong) || contextLines.some(isLong))
     return
 
+  let stoppedEarly = options.grammarState?.stoppedEarly ?? false
   let scopeBudget = MAX_SCOPE_NODES + MAX_SCOPES_PER_CHAR * (code.length + (contextLines.length ? options.grammarContextCode!.length : 0))
   const scan = (lines: [string, number][], stack: StateStack): { tokens: (ScannedToken[] | undefined)[], stack: StateStack } | undefined => {
     const tokens: (ScannedToken[] | undefined)[] = []
@@ -123,6 +124,7 @@ export function tokenizeWithThemes(
       if (stack.depth > MAX_STACK_DEPTH || nodeCount > MAX_SCOPE_NODES || scopeBudget < 0)
         return
       const result = grammar.tokenizeLine(line, stack, tokenizeTimeLimit)
+      stoppedEarly ||= result.stoppedEarly
       tokens.push(result.tokens.map((token) => {
         scopeBudget -= token.scopes.length
         let node: ScopeNode | null = null
@@ -235,9 +237,11 @@ export function tokenizeWithThemes(
     const themeStack = themeIndex === 0
       ? stack
       : restack(stack as StateStackImpl, childOf, attributesOf)
+    const state = new GrammarState(themeStack, grammar.name, theme.name)
+    state.stoppedEarly = stoppedEarly
     return {
       tokens: final,
-      state: new GrammarState(themeStack, grammar.name, theme.name),
+      state,
     }
   })
 }

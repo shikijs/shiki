@@ -31,6 +31,10 @@ export class GrammarState implements GrammarStateInterface {
    */
   private _stacks: Record<string, StateStack> = {}
   public readonly lang: string
+  /**
+   * Whether tokenizing stopped early, at `tokenizeTimeLimit`, on a line before this state.
+   */
+  public stoppedEarly = false
 
   get themes(): string[] {
     return Object.keys(this._stacks)
