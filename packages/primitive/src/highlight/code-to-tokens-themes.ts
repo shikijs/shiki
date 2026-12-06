@@ -88,8 +88,10 @@ export function codeToTokensWithThemes(
         themedTokens[0].state.lang,
       )
     : undefined
-  if (mergedGrammarState)
+  if (mergedGrammarState) {
+    mergedGrammarState.stoppedEarly = themedTokens.some(s => s.state?.stoppedEarly)
     setLastGrammarStateToMap(mergedTokens, mergedGrammarState)
+  }
 
   return mergedTokens
 }

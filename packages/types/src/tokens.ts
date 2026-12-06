@@ -13,6 +13,11 @@ export interface GrammarState {
   readonly theme: string
   readonly themes: string[]
   /**
+   * Whether tokenizing stopped early on a line because it hit `tokenizeTimeLimit`.
+   * The tokens of that line and every state after it are then incomplete.
+   */
+  readonly stoppedEarly: boolean
+  /**
    * @internal
    */
   getInternalStack: (theme?: string) => StateStack | undefined
@@ -256,4 +261,11 @@ export interface TokensResult {
    * The last grammar state of the code snippet.
    */
   grammarState?: GrammarState
+
+  /**
+   * Whether tokenizing stopped early on a line because it hit `tokenizeTimeLimit`.
+   * The tokens of that line and of the lines after it are then incomplete, so a caller that caches them
+   * may want to tokenize again later.
+   */
+  stoppedEarly?: boolean
 }

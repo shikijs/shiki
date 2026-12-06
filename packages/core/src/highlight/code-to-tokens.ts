@@ -98,6 +98,7 @@ export function codeToTokens(
     themeName,
     rootStyle,
     grammarState,
+    stoppedEarly: grammarState?.stoppedEarly ?? false,
   }
 }
 

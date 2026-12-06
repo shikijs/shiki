@@ -89,11 +89,10 @@ export function getLastGrammarState(...args: any[]): GrammarState | undefined {
 
   const _grammar = primitive.getLanguage(lang)
 
-  return new GrammarStateImpl(
-    _tokenizeWithTheme(code, _grammar, theme, colorMap, options).stateStack,
-    _grammar.name,
-    theme.name,
-  )
+  const result = _tokenizeWithTheme(code, _grammar, theme, colorMap, options)
+  const state = new GrammarStateImpl(result.stateStack, _grammar.name, theme.name)
+  state.stoppedEarly = result.stoppedEarly
+  return state
 }
 
 /** for explanations */
@@ -116,6 +115,7 @@ export function tokenizeWithTheme(
     grammar.name,
     theme.name,
   )
+  grammarState.stoppedEarly = result.stoppedEarly
 
   setLastGrammarStateToMap(result.tokens, grammarState)
 
@@ -131,6 +131,7 @@ function _tokenizeWithTheme(
 ): {
   tokens: ThemedToken[][]
   stateStack: StateStack
+  stoppedEarly: boolean
 } {
   const colorReplacements = resolveColorReplacements(theme, options)
 
@@ -142,10 +143,9 @@ function _tokenizeWithTheme(
 
   const lines = splitLines(code)
 
-  let stateStack = options.grammarState
-    ? getGrammarStack(options.grammarState, theme.name) ?? INITIAL
-    : options.grammarContextCode != null
-      ? _tokenizeWithTheme(
+  const context = options.grammarState || options.grammarContextCode == null
+    ? undefined
+    : _tokenizeWithTheme(
         options.grammarContextCode,
         grammar,
         theme,
@@ -155,8 +155,11 @@ function _tokenizeWithTheme(
           grammarState: undefined,
           grammarContextCode: undefined,
         },
-      ).stateStack
-      : INITIAL
+      )
+  let stateStack = options.grammarState
+    ? getGrammarStack(options.grammarState, theme.name) ?? INITIAL
+    : context?.stateStack ?? INITIAL
+  let stoppedEarly = options.grammarState?.stoppedEarly ?? context?.stoppedEarly ?? false
 
   let actual: ThemedToken[] = []
   const final: ThemedToken[][] = []
@@ -194,6 +197,7 @@ function _tokenizeWithTheme(
     }
 
     const result = grammar.tokenizeLine2(line, stateStack, tokenizeTimeLimit)
+    stoppedEarly ||= result.stoppedEarly
 
     const tokensLength = result.tokens.length / 2
     for (let j = 0; j < tokensLength; j++) {
@@ -281,6 +285,7 @@ function _tokenizeWithTheme(
   return {
     tokens: final,
     stateStack,
+    stoppedEarly,
   }
 }
 
