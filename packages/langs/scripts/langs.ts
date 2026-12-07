@@ -14,7 +14,7 @@ const RE_VALID_FILENAME = /^[\w-]+$/
  */
 export const LANGS_LAZY_EMBEDDED_ALL = {
   markdown: [],
-  mdx: [],
+  mdx: ['tsx'],
   wikitext: [],
   asciidoc: [],
   latex: ['tex'],
