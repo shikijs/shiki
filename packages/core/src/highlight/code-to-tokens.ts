@@ -56,8 +56,43 @@ export function codeToTokens(
 
     const themeRegs = themes.map(t => primitive.getTheme(t.theme))
     const themesOrder = themes.map(t => t.color)
-    tokens = themeTokens
-      .map(line => line.map(token => flatTokenVariants(token, themesOrder, cssVariablePrefix, defaultColor, colorsRendering)))
+    const themeCount = themesOrder.length
+    const styleCache = new Map<string, Record<string, string>>()
+    const lineCount = themeTokens.length
+    tokens = []
+
+    for (let li = 0; li < lineCount; li++) {
+      const line = themeTokens[li]
+      const tokLen = line.length
+      const flatLine: ThemedToken[] = []
+
+      for (let ti = 0; ti < tokLen; ti++) {
+        const merged = line[ti]
+        const variants = merged.variants
+        let cacheKey = ''
+        for (let k = 0; k < themeCount; k++) {
+          const v = variants[themesOrder[k]]
+          cacheKey += `${v.color || ''}|${v.bgColor || ''}|${v.fontStyle || 0};`
+        }
+        let cachedStyle = styleCache.get(cacheKey)
+        if (!cachedStyle) {
+          const flat = flatTokenVariants(merged, themesOrder, cssVariablePrefix, defaultColor, colorsRendering)
+          cachedStyle = flat.htmlStyle as Record<string, string>
+          styleCache.set(cacheKey, cachedStyle)
+          flatLine[ti] = flat
+        }
+        else {
+          flatLine[ti] = {
+            content: merged.content,
+            explanation: merged.explanation,
+            offset: merged.offset,
+            htmlStyle: { ...cachedStyle },
+          }
+        }
+      }
+
+      tokens[li] = flatLine
+    }
 
     if (grammarState)
       setLastGrammarStateToMap(tokens, grammarState)

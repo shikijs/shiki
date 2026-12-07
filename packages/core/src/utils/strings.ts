@@ -23,8 +23,13 @@ export function createPositionConverter(code: string): {
   posToIndex: (line: number, character: number) => number
 } {
   const split = splitLines(code, true)
-  const lines = split.map(([line]) => line)
-  const offsets = split.map(([, offset]) => offset)
+  const len = split.length
+  const lines: string[] = []
+  const offsets = new Int32Array(len)
+  for (let i = 0; i < len; i++) {
+    lines[i] = split[i][0]
+    offsets[i] = split[i][1]
+  }
 
   function indexToPos(index: number): Position {
     if (index === code.length) {
