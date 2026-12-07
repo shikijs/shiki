@@ -167,9 +167,10 @@ export interface ShorthandsBundle<L extends string, T extends string> {
    * Shorthand for `getLastGrammarState` with auto-loaded theme and language.
    * A singleton highlighter it maintained internally.
    */
-  getLastGrammarState:
-    | ((element: ThemedToken[][] | Root) => GrammarState)
-    | ((code: string, options: CodeToTokensBaseOptions<L, T>) => Promise<GrammarState>)
+  getLastGrammarState: {
+    (element: ThemedToken[][] | Root, options?: never): Promise<GrammarState>
+    (code: string, options: CodeToTokensBaseOptions<L, T>): Promise<GrammarState>
+  }
 }
 
 export function makeSingletonHighlighter<L extends string, T extends string>(
@@ -219,15 +220,24 @@ export function createSingletonShorthands<L extends string, T extends string>(
 ): ShorthandsBundle<L, T> {
   const getSingletonHighlighter = makeSingletonHighlighter(createHighlighter)
 
-  async function get(code: string, options: CodeToTokensOptions<L, T> | CodeToHastOptions<L, T>): Promise<HighlighterGeneric<L, T>> {
+  async function get(
+    code: string,
+    options: CodeToTokensOptions<L, T> | CodeToHastOptions<L, T> | CodeToTokensBaseOptions<L, T>,
+  ): Promise<HighlighterGeneric<L, T>> {
+    let themes: T[] = []
+    if ('themes' in options && options.themes)
+      themes = Object.values(options.themes) as T[]
+    else if ('theme' in options && options.theme)
+      themes = [options.theme as T]
+
     const shiki = await getSingletonHighlighter({
-      langs: [options.lang as L],
-      themes: ('theme' in options
-        ? [options.theme]
-        : Object.values(options.themes)) as T[],
+      langs: options.lang
+        ? [options.lang as L]
+        : [],
+      themes,
     })
     const langs = await config?.guessEmbeddedLanguages?.(code, options.lang, shiki) as L[]
-    if (langs) {
+    if (langs?.length) {
       await shiki.loadLanguage(...langs)
     }
     return shiki
@@ -263,12 +273,14 @@ export function createSingletonShorthands<L extends string, T extends string>(
       return shiki.codeToTokensWithThemes(code, options)
     },
 
-    async getLastGrammarState(code, options) {
-      const shiki = await getSingletonHighlighter({
-        langs: [options.lang as L],
-        themes: [options.theme as T],
-      })
-      return shiki.getLastGrammarState(code, options)
+    async getLastGrammarState(code: string | ThemedToken[][] | Root, options?: CodeToTokensBaseOptions<L, T>) {
+      if (typeof code === 'string') {
+        const opts = options ?? {}
+        const shiki = await get(code, opts)
+        return shiki.getLastGrammarState(code, opts)
+      }
+      const shiki = await getSingletonHighlighter()
+      return shiki.getLastGrammarState(code)!
     },
   }
 }
