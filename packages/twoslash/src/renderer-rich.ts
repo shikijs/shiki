@@ -1,4 +1,4 @@
-import type { ShikiTransformerContextCommon } from '@shikijs/types'
+import type { CodeToHastOptions, ShikiTransformerContextCommon } from '@shikijs/types'
 import type { Element, ElementContent, Text } from 'hast'
 import type { NodeError, NodeHover, NodeQuery } from 'twoslash'
 import type { TwoslashRenderer } from './types'
@@ -177,6 +177,46 @@ export interface HastExtension {
   children?: (input: ElementContent[]) => ElementContent[]
 }
 
+const objectIds = new WeakMap<object, string>()
+let nextObjectId = 0
+const MAX_HIGHLIGHTED_TYPES_CACHE = 4096
+
+/**
+ * Key covering every input of a popup's `codeToHast` call.
+ *
+ * Plain data (primitives, arrays, plain objects) is compared by value at any depth, so code
+ * blocks building equal `themes` or `colorReplacements` literals share results. Functions and
+ * other objects (grammar states, ...) are compared by identity. Returns `undefined` if options
+ * cannot be serialized (for example, circular references or BigInt values).
+ */
+function highlightCacheKey(content: string, options: CodeToHastOptions): string | undefined {
+  try {
+    return JSON.stringify([content, options], function (name: string) {
+      // The raw value, before any `toJSON`, so a non-plain object is never compared by what it serializes to
+      const value: unknown = this[name]
+      // Kept apart from a missing option, which `codeToHast` can tell apart (`'themes' in options`)
+      if (value === undefined)
+        return '\0undefined'
+      if (typeof value !== 'function') {
+        if (typeof value !== 'object' || value === null || Array.isArray(value))
+          return value
+        const proto = Object.getPrototypeOf(value)
+        if (proto === Object.prototype || proto === null)
+          return value
+      }
+      let id = objectIds.get(value)
+      if (id === undefined) {
+        id = `\0object:${nextObjectId++}`
+        objectIds.set(value, id)
+      }
+      return id
+    })
+  }
+  catch {
+    return undefined
+  }
+}
+
 function extend(extension: HastExtension | undefined, node: Element): Element {
   if (!extension)
     return node
@@ -222,6 +262,14 @@ export function rendererRich(options: RendererRichOptions = {}): TwoslashRendere
     hast,
   } = options
 
+  // Hover types repeat across code blocks (`console`, common parameter types, ...) and
+  // highlighting them is most of the renderer's cost, so each distinct result is highlighted
+  // once per renderer and later popups get a copy. The key covers the options but not the
+  // highlighter: a renderer shared by highlighters whose same-named themes differ, or used
+  // after a theme is re-registered under the same name, can return stale popups. Entries are
+  // kept for the renderer's lifetime.
+  const highlightedTypes = new Map<string, ElementContent[]>()
+
   function highlightPopupContent(
     this: ShikiTransformerContextCommon,
     info: NodeHover | NodeQuery,
@@ -240,22 +288,40 @@ export function rendererRich(options: RendererRichOptions = {}): TwoslashRendere
     else if (lang === 'js' || lang === 'javascript')
       lang = 'ts'
 
+    const typeOptions: CodeToHastOptions = {
+      ...this.options,
+      // Data for the code block's `<pre>`, not the popup's
+      data: undefined,
+      meta: {},
+      transformers: [],
+      lang,
+      structure: content.trim().includes('\n')
+        ? 'classic'
+        : 'inline',
+    }
+    const key = highlightCacheKey(content, typeOptions)
+    let highlighted = key !== undefined
+      ? highlightedTypes.get(key)
+      : undefined
+    if (!highlighted) {
+      highlighted = this.codeToHast(content, typeOptions).children as ElementContent[]
+      if (key !== undefined) {
+        if (highlightedTypes.size >= MAX_HIGHLIGHTED_TYPES_CACHE) {
+          const oldestKey = highlightedTypes.keys().next().value
+          if (oldestKey !== undefined)
+            highlightedTypes.delete(oldestKey)
+        }
+        highlightedTypes.set(key, highlighted)
+      }
+    }
+
     const typeCode: Element = {
       type: 'element',
       tagName: 'code',
       properties: {},
-      children: this.codeToHast(
-        content,
-        {
-          ...this.options,
-          meta: {},
-          transformers: [],
-          lang,
-          structure: content.trim().includes('\n')
-            ? 'classic'
-            : 'inline',
-        },
-      ).children as ElementContent[],
+      // Renderers, hast extensions and later transformers may mutate the nodes in place,
+      // so every popup gets its own copy rather than a node shared with other popups.
+      children: structuredClone(highlighted),
     }
     typeCode.properties.class = 'twoslash-popup-code'
 
