@@ -13,9 +13,9 @@ export function getTransformers(options: TransformerOptions): ShikiTransformer[]
   const transformers = sortTransformersByEnforcement(userTransformers)
   return [
     ...transformers.pre,
+    ...builtInTransformers,
     ...transformers.normal,
     ...transformers.post,
-    ...builtInTransformers,
   ]
 }
 
