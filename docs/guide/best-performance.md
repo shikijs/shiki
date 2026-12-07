@@ -90,6 +90,61 @@ Shiki highlights code using regular expressions, which can be CPU-intensive. You
 
 ::: info
 
-🚧 We are still working on a guide for creating workers easily.
+A worker moves highlighting off the main thread, but it does not reduce the total work. Use it when highlighting would otherwise block the UI.
 
 :::
+
+For browser bundlers such as Vite and webpack 5, create a module worker with the standard `new URL(..., import.meta.url)` form. The worker can keep one highlighter instance and reuse it for each request.
+
+```ts
+// shiki-worker.ts
+import { createHighlighterCore, type HighlighterCore } from 'shiki/core'
+import { createJavaScriptRegexEngine } from 'shiki/engine/javascript'
+
+type HighlightRequest = { id: number, code: string, lang: string }
+
+let highlighter: Promise<HighlighterCore> | undefined
+
+function getHighlighter() {
+  return (highlighter ??= createHighlighterCore({
+    themes: [import('@shikijs/themes/github-dark')],
+    langs: [import('@shikijs/langs/typescript')],
+    engine: createJavaScriptRegexEngine()
+  }))
+}
+
+self.onmessage = async (event: MessageEvent<HighlightRequest>) => {
+  const { id, code, lang } = event.data
+  const instance = await getHighlighter()
+  self.postMessage({
+    id,
+    html: instance.codeToHtml(code, { lang, theme: 'github-dark' })
+  })
+}
+```
+
+The main thread can match each response to its request by ID, so multiple highlights can be in flight at once:
+
+```ts
+// main.ts
+type HighlightResponse = { id: number, html: string }
+
+const worker = new Worker(new URL('./shiki-worker.ts', import.meta.url), { type: 'module' })
+const pending = new Map<number, (html: string) => void>()
+let nextId = 0
+
+worker.onmessage = (event: MessageEvent<HighlightResponse>) => {
+  pending.get(event.data.id)?.(event.data.html)
+  pending.delete(event.data.id)
+}
+
+export function highlight(code: string, lang: string): Promise<string> {
+  const id = nextId++
+  return new Promise((resolve) => {
+    pending.set(id, resolve)
+    worker.postMessage({ id, code, lang })
+  })
+}
+```
+
+The example loads only TypeScript and the GitHub Dark theme. Add imports for any other languages and themes you use. The JavaScript regex engine avoids loading the Oniguruma WebAssembly binary, which can reduce worker startup and bundle size; see [RegExp Engines](/guide/regex-engines) for its compatibility trade-offs. If TypeScript reports that `self` is unknown, include `webworker` in the TypeScript `lib` option for the worker's configuration.
