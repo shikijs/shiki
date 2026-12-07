@@ -84,6 +84,30 @@ If you are bundling Shiki for the web, using the JavaScript engine results in a 
 
 Check the [RegExp Engines](/guide/regex-engines) guide for more details.
 
+## Long Lines
+
+Some grammars get much slower on very long lines, such as minified code or large literals. To prevent a single line from blocking highlighting, Shiki stops tokenizing a line after 500ms (the `tokenizeTimeLimit` option). No error or warning is raised, and the remainder of that line is left without further tokenization. Because the incomplete grammar state is passed to the next line, multi-line constructs (such as strings or block comments) on the timed-out line can also affect following lines.
+
+The limit is wall-clock time. If you highlight on a busy machine (for example during a parallel build), lines that are normally fast can reach it and lose highlighting. If that happens, increase the limit:
+
+```ts
+const html = await codeToHtml(code, {
+  lang: 'ts',
+  theme: 'nord',
+  tokenizeTimeLimit: 5000, // ms per line, `0` disables the limit
+})
+```
+
+If your input can contain very long lines, such as minified code, also set `tokenizeMaxLineLength` so those lines are skipped instead of tokenized:
+
+```ts
+const html = await codeToHtml(code, {
+  lang: 'js',
+  theme: 'nord',
+  tokenizeMaxLineLength: 1000, // longer lines are returned as a single uncolored token
+})
+```
+
 ## Use Workers
 
 Shiki highlights code using regular expressions, which can be CPU-intensive. You can offload the highlighting work to a Web Worker/Node Worker to avoid blocking the main thread.
