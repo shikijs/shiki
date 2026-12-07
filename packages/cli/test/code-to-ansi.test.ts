@@ -59,3 +59,43 @@ describe('codeToANSI', () => {
     expect(output).not.toContain(TRUECOLOR_FOREGROUND)
   })
 })
+
+describe('codeToANSIFromHighlighter', () => {
+  it('highlights with the given highlighter', async () => {
+    const { createHighlighter } = await import('shiki')
+    const { codeToANSI, codeToANSIFromHighlighter } = await import('../src/code-to-ansi')
+
+    const highlighter = await createHighlighter({
+      langs: ['typescript'],
+      themes: ['nord'],
+    })
+
+    const code = 'const a: number = 1'
+    const output = codeToANSIFromHighlighter(highlighter, code, 'typescript', 'nord')
+
+    expect(output).toContain(TRUECOLOR_FOREGROUND)
+    expect(output).toBe(await codeToANSI(code, 'typescript', 'nord'))
+
+    highlighter.dispose()
+  })
+
+  it('works with a core highlighter and respects colorLevel', async () => {
+    const { createHighlighterCore } = await import('shiki/core')
+    const { createJavaScriptRegexEngine } = await import('shiki')
+    const { codeToANSIFromHighlighter } = await import('../src/code-to-ansi')
+
+    const highlighter = await createHighlighterCore({
+      langs: [import('@shikijs/langs/javascript')],
+      themes: [import('@shikijs/themes/vitesse-dark')],
+      engine: createJavaScriptRegexEngine(),
+    })
+
+    const code = 'let x = 1'
+    expect(codeToANSIFromHighlighter(highlighter, code, 'javascript', 'vitesse-dark', { colorLevel: 2 }))
+      .toContain(ANSI256_FOREGROUND)
+    expect(codeToANSIFromHighlighter(highlighter, code, 'javascript', 'vitesse-dark', { colorLevel: 0 }))
+      .toBe(`${code}\n`)
+
+    highlighter.dispose()
+  })
+})

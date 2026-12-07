@@ -1,4 +1,4 @@
-import type { BundledLanguage, BundledTheme } from 'shiki'
+import type { BundledLanguage, BundledTheme, HighlighterGeneric, ResolveBundleKey, SpecialLanguage, ThemedToken, ThemeRegistrationResolved } from 'shiki'
 import { FontStyle } from '@shikijs/vscode-textmate'
 import { Ansis } from 'ansis'
 import { codeToTokensBase, getSingletonHighlighter } from 'shiki'
@@ -29,6 +29,38 @@ export interface CodeToANSIOptions {
  * code. Pass {@link CodeToANSIOptions.colorLevel} to target a different level.
  */
 export async function codeToANSI(code: string, lang: BundledLanguage, theme: BundledTheme, options: CodeToANSIOptions = {}): Promise<string> {
+  const lines = await codeToTokensBase(code, {
+    lang,
+    theme,
+  })
+
+  const highlight = await getSingletonHighlighter()
+
+  return tokensToANSI(lines, highlight.getTheme(theme), options)
+}
+
+/**
+ * Converts code to a string containing ANSI escape codes, using the given
+ * highlighter instead of the singleton one.
+ *
+ * The language and theme must already be loaded in the highlighter.
+ */
+export function codeToANSIFromHighlighter<L extends string, T extends string>(
+  highlighter: HighlighterGeneric<L, T>,
+  code: string,
+  lang: ResolveBundleKey<L> | SpecialLanguage,
+  theme: ResolveBundleKey<T>,
+  options: CodeToANSIOptions = {},
+): string {
+  const lines = highlighter.codeToTokensBase(code, {
+    lang,
+    theme,
+  })
+
+  return tokensToANSI(lines, highlighter.getTheme(theme), options)
+}
+
+function tokensToANSI(lines: ThemedToken[][], themeReg: ThemeRegistrationResolved, options: CodeToANSIOptions): string {
   // The default `ansis` instance infers color support from the environment
   // (`NO_COLOR`, `FORCE_COLOR`, TTY detection, ...), which silently strips all
   // highlighting when it guesses "wrong". Use an instance with an explicit
@@ -36,14 +68,6 @@ export async function codeToANSI(code: string, lang: BundledLanguage, theme: Bun
   const ansi = new Ansis(options.colorLevel ?? 3)
 
   let output = ''
-
-  const lines = await codeToTokensBase(code, {
-    lang,
-    theme,
-  })
-
-  const highlight = await getSingletonHighlighter()
-  const themeReg = highlight.getTheme(theme)
 
   for (const line of lines) {
     for (const token of line) {
