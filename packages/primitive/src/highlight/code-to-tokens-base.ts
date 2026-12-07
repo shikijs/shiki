@@ -122,6 +122,19 @@ export function tokenizeWithTheme(
   return result.tokens
 }
 
+function buildResolvedColorMap(
+  colorMap: string[],
+  colorReplacements: Record<string, string | undefined>,
+): string[] {
+  if (Object.keys(colorReplacements).length === 0)
+    return colorMap
+  const len = colorMap.length
+  const out: string[] = []
+  for (let i = 0; i < len; i++)
+    out[i] = applyColorReplacements(colorMap[i], colorReplacements)
+  return out
+}
+
 function _tokenizeWithTheme(
   code: string,
   grammar: Grammar,
@@ -133,6 +146,7 @@ function _tokenizeWithTheme(
   stateStack: StateStack
 } {
   const colorReplacements = resolveColorReplacements(theme, options)
+  const resolvedColorMap = buildResolvedColorMap(colorMap, colorReplacements)
 
   const {
     tokenizeMaxLineLength = 0,
@@ -158,57 +172,81 @@ function _tokenizeWithTheme(
       ).stateStack
       : INITIAL
 
-  let actual: ThemedToken[] = []
-  const final: ThemedToken[][] = []
+  // Build theme settings selectors once outside the line/token loop when full explanation is requested
+  let themeSettingsSelectors: ThemeSettingsSelectors[] | undefined
+  if (includeExplanation && includeExplanation !== 'tokenType' && includeExplanation !== 'scopeName') {
+    themeSettingsSelectors = []
+    for (const setting of theme.settings) {
+      let selectors: string[]
+      switch (typeof setting.scope) {
+        case 'string':
+          selectors = setting.scope.split(RE_COMMA).map(scope => scope.trim())
+          break
+        case 'object':
+          selectors = setting.scope
+          break
+        default:
+          continue
+      }
 
-  for (let i = 0, len = lines.length; i < len; i++) {
-    const [line, lineOffset] = lines[i]
+      themeSettingsSelectors.push({
+        settings: setting,
+        selectors: selectors.map(selector => selector.split(RE_SPACE)),
+      })
+    }
+  }
+
+  const len = lines.length
+  const final: ThemedToken[][] = []
+  const needScopes = !!(includeExplanation && includeExplanation !== 'tokenType')
+
+  for (let i = 0; i < len; i++) {
+    const lineEntry = lines[i]
+    const line = lineEntry[0]
+    const lineOffset = lineEntry[1]
     if (line === '') {
-      actual = []
-      final.push([])
+      final[i] = []
       continue
     }
 
     // Do not attempt to tokenize if the line length is longer than the `tokenizationMaxLineLength`
     if (tokenizeMaxLineLength > 0 && line.length >= tokenizeMaxLineLength) {
-      actual = []
-      final.push([
+      final[i] = [
         {
           content: line,
           offset: lineOffset,
           color: '',
           fontStyle: 0,
         },
-      ])
+      ]
       continue
     }
 
-    let resultWithScopes
     let tokensWithScopes
-    let tokensWithScopesIndex
+    let tokensWithScopesIndex = 0
 
-    if (includeExplanation && includeExplanation !== 'tokenType') {
-      resultWithScopes = grammar.tokenizeLine(line, stateStack, tokenizeTimeLimit)
+    if (needScopes) {
+      const resultWithScopes = grammar.tokenizeLine(line, stateStack, tokenizeTimeLimit)
       tokensWithScopes = resultWithScopes.tokens
-      tokensWithScopesIndex = 0
     }
 
     const result = grammar.tokenizeLine2(line, stateStack, tokenizeTimeLimit)
+    const rawTokens = result.tokens
+    const tokensLength = rawTokens.length >>> 1
+    const actual: ThemedToken[] = []
+    const lineLen = line.length
 
-    const tokensLength = result.tokens.length / 2
     for (let j = 0; j < tokensLength; j++) {
-      const startIndex = result.tokens[2 * j]
+      const idx2 = j << 1
+      const startIndex = rawTokens[idx2]
       const nextStartIndex = j + 1 < tokensLength
-        ? result.tokens[2 * j + 2]
-        : line.length
+        ? rawTokens[idx2 + 2]
+        : lineLen
       if (startIndex === nextStartIndex)
         continue
 
-      const metadata = result.tokens[2 * j + 1]
-      const color = applyColorReplacements(
-        colorMap[EncodedTokenMetadata.getForeground(metadata)],
-        colorReplacements,
-      )
+      const metadata = rawTokens[idx2 + 1]
+      const color = resolvedColorMap[EncodedTokenMetadata.getForeground(metadata)]
       const fontStyle: FontStyle = EncodedTokenMetadata.getFontStyle(metadata)
 
       const token: ThemedToken = {
@@ -222,33 +260,10 @@ function _tokenizeWithTheme(
         token.type = EncodedTokenMetadata.getTokenType(metadata)
       }
       else if (includeExplanation) {
-        const themeSettingsSelectors: ThemeSettingsSelectors[] = []
-
-        if (includeExplanation !== 'scopeName') {
-          for (const setting of theme.settings) {
-            let selectors: string[]
-            switch (typeof setting.scope) {
-              case 'string':
-                selectors = setting.scope.split(RE_COMMA).map(scope => scope.trim())
-                break
-              case 'object':
-                selectors = setting.scope
-                break
-              default:
-                continue
-            }
-
-            themeSettingsSelectors.push({
-              settings: setting,
-              selectors: selectors.map(selector => selector.split(RE_SPACE)),
-            })
-          }
-        }
-
         token.explanation = []
         let offset = 0
         while (startIndex + offset < nextStartIndex) {
-          const tokenWithScopes = tokensWithScopes![tokensWithScopesIndex!]
+          const tokenWithScopes = tokensWithScopes![tokensWithScopesIndex]
 
           const tokenWithScopesText = line.substring(
             tokenWithScopes.startIndex,
@@ -262,19 +277,18 @@ function _tokenizeWithTheme(
                   tokenWithScopes.scopes,
                 )
               : explainThemeScopesFull(
-                  themeSettingsSelectors,
+                  themeSettingsSelectors!,
                   tokenWithScopes.scopes,
                 ),
           })
 
-          tokensWithScopesIndex! += 1
+          tokensWithScopesIndex += 1
         }
       }
 
       actual.push(token)
     }
-    final.push(actual)
-    actual = []
+    final[i] = actual
     stateStack = result.ruleStack
   }
 

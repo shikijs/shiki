@@ -14,27 +14,43 @@
  * // => [['hello\n', 0], ['world', 6]]
  * ```
  */
-const RE_NEWLINE = /(\r?\n)/g
-
 export function splitLines(code: string, preserveEnding = false): [string, number][] {
-  // Handle empty string edge case
-  if (code.length === 0) {
+  const len = code.length
+  if (len === 0) {
     return [
       ['', 0],
     ]
   }
 
-  const parts = code.split(RE_NEWLINE)
-  let index = 0
   const lines: [string, number][] = []
+  let start = 0
 
-  for (let i = 0; i < parts.length; i += 2) {
-    const line = preserveEnding
-      ? parts[i] + (parts[i + 1] || '')
-      : parts[i]
-    lines.push([line, index])
-    index += parts[i].length
-    index += parts[i + 1]?.length || 0
+  while (true) {
+    const nl = code.indexOf('\n', start)
+    if (nl === -1) {
+      lines.push([
+        code.slice(start),
+        start,
+      ])
+      break
+    }
+
+    if (preserveEnding) {
+      lines.push([
+        code.slice(start, nl + 1),
+        start,
+      ])
+    }
+    else {
+      const end = nl > start && code.charCodeAt(nl - 1) === 13
+        ? nl - 1
+        : nl
+      lines.push([
+        code.slice(start, end),
+        start,
+      ])
+    }
+    start = nl + 1
   }
 
   return lines

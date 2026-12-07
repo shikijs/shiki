@@ -1,8 +1,9 @@
 import type {
   CodeToTokensWithThemesOptions,
   ShikiPrimitive,
-  ThemedToken,
+  ThemedTokenWithVariants,
   ThemeRegistrationAny,
+  TokenStyles,
 } from '@shikijs/types'
 import type { FontStyle, IToken, StateStack, StateStackImpl } from '@shikijs/vscode-textmate'
 import { EncodedTokenMetadata, INITIAL } from '@shikijs/vscode-textmate'
@@ -44,29 +45,48 @@ const MAX_STACK_DEPTH = 200
 const MAX_SCOPE_NODES = 10_000
 const MAX_SCOPES_PER_CHAR = 16
 
+function buildResolvedColorMap(
+  colorMap: string[],
+  colorReplacements: Record<string, string | undefined>,
+): string[] {
+  if (Object.keys(colorReplacements).length === 0)
+    return colorMap
+  const len = colorMap.length
+  const out: string[] = []
+  for (let i = 0; i < len; i++)
+    out[i] = applyColorReplacements(colorMap[i], colorReplacements)
+  return out
+}
+
+export interface MergedThemesResult {
+  tokens: ThemedTokenWithVariants[][]
+  state: GrammarState
+}
+
 /**
- * Tokenize `code` for several themes with a single grammar scan.
+ * Tokenize `code` for several themes with a single grammar scan and emit aligned
+ * `ThemedTokenWithVariants[][]` in a single pass.
  *
  * Scanning does not depend on the theme, only the attributes of each scope do. So we scan once
  * with `tokenizeLine`, which keeps the scope names of each token, and compute the attributes of
  * each scope path per theme the same way vscode-textmate's `AttributedScopeStack` does while
- * scanning. Adjacent tokens with equal attributes are merged, as `tokenizeLine2` does. The result
- * equals calling `tokenizeWithTheme` once per theme.
+ * scanning. Adjacent tokens are merged iff they have equal attributes across all themes, which
+ * matches tokenizing per theme and running `alignThemesTokenization`.
  *
  * Returns `undefined` when the per-theme path must be used instead.
  */
-export function tokenizeWithThemes(
+export function tokenizeWithThemesMerged(
   primitive: ShikiPrimitive,
   code: string,
-  themes: (ThemeRegistrationAny | string)[],
+  themes: Array<{ color: string, theme: ThemeRegistrationAny | string }>,
   options: CodeToTokensWithThemesOptions,
-): { tokens: ThemedToken[][], state: GrammarState }[] | undefined {
+): MergedThemesResult | undefined {
   const lang = primitive.resolveLangAlias(options.lang || 'text')
-  if (isPlainLang(lang) || lang === 'ansi' || themes.some(t => isNoneTheme(t)) || options.includeExplanation)
+  if (isPlainLang(lang) || lang === 'ansi' || themes.some(t => isNoneTheme(t.theme)) || options.includeExplanation)
     return
 
   // Same order as `codeToTokensBase`, so the same error is thrown first
-  const firstTheme = primitive.setTheme(themes[0]).theme
+  const firstTheme = primitive.setTheme(themes[0].theme).theme
   const grammar = primitive.getLanguage(options.lang || 'text') as unknown as GrammarInternals
   // Token type overrides are not set by Shiki; keep the per-theme path if a grammar has them.
   if (grammar._tokenTypeMatchers.length > 0)
@@ -74,7 +94,7 @@ export function tokenizeWithThemes(
 
   if (options.grammarState) {
     // Let the per-theme path throw its usual errors
-    if (options.grammarState.lang !== grammar.name || !themes.every(t => options.grammarState!.themes.includes(primitive.getTheme(t).name)))
+    if (options.grammarState.lang !== grammar.name || !themes.every(t => options.grammarState!.themes.includes(primitive.getTheme(t.theme).name)))
       return
   }
 
@@ -87,7 +107,9 @@ export function tokenizeWithThemes(
   const roots = new Map<string, ScopeNode>()
   let nodeCount = 0
   const childOf = (parent: ScopeNode | null, scopeName: string): ScopeNode => {
-    const siblings = parent ? (parent.children ??= new Map()) : roots
+    const siblings = parent
+      ? (parent.children ??= new Map())
+      : roots
     let node = siblings.get(scopeName)
     if (!node) {
       node = { parent, scopeName, attributes: [] }
@@ -98,6 +120,7 @@ export function tokenizeWithThemes(
   }
   const brackets = grammar.balancedBracketSelectors
   const matchBrackets = !!brackets && !brackets.matchesAlways && !brackets.matchesNever
+  const bracketsAlways = !!brackets?.matchesAlways
 
   // `tokenizeLine` returns the full scope list of every token, so its cost grows with tokens
   // times nesting depth. Keep the per-theme path for long lines, deep stacks, and inputs with
@@ -108,32 +131,47 @@ export function tokenizeWithThemes(
   const contextLines = options.grammarState || options.grammarContextCode == null
     ? []
     : splitLines(options.grammarContextCode)
-  const isLong = ([line]: [string, number]): boolean => !skipLine(line) && line.length > MAX_LINE_LENGTH
-  if (lines.some(isLong) || contextLines.some(isLong))
-    return
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i][0]
+    if (!skipLine(l) && l.length > MAX_LINE_LENGTH)
+      return
+  }
+  for (let i = 0; i < contextLines.length; i++) {
+    const l = contextLines[i][0]
+    if (!skipLine(l) && l.length > MAX_LINE_LENGTH)
+      return
+  }
 
   let scopeBudget = MAX_SCOPE_NODES + MAX_SCOPES_PER_CHAR * (code.length + (contextLines.length ? options.grammarContextCode!.length : 0))
-  const scan = (lines: [string, number][], stack: StateStack): { tokens: (ScannedToken[] | undefined)[], stack: StateStack } | undefined => {
+  const scan = (scanLines: [string, number][], stack: StateStack): { tokens: (ScannedToken[] | undefined)[], stack: StateStack } | undefined => {
+    const lineCount = scanLines.length
     const tokens: (ScannedToken[] | undefined)[] = []
-    for (const [line] of lines) {
+    for (let li = 0; li < lineCount; li++) {
+      const line = scanLines[li][0]
       if (skipLine(line)) {
-        tokens.push(undefined)
+        tokens[li] = undefined
         continue
       }
       if (stack.depth > MAX_STACK_DEPTH || nodeCount > MAX_SCOPE_NODES || scopeBudget < 0)
         return
       const result = grammar.tokenizeLine(line, stack, tokenizeTimeLimit)
-      tokens.push(result.tokens.map((token) => {
-        scopeBudget -= token.scopes.length
+      const rawTokens = result.tokens
+      const rawLen = rawTokens.length
+      const scannedLine: ScannedToken[] = []
+      for (let ti = 0; ti < rawLen; ti++) {
+        const token = rawTokens[ti]
+        const scopes = token.scopes
+        scopeBudget -= scopes.length
         let node: ScopeNode | null = null
-        for (const scopeName of token.scopes)
-          node = childOf(node, scopeName)
-        return {
+        for (let si = 0; si < scopes.length; si++)
+          node = childOf(node, scopes[si])
+        scannedLine[ti] = {
           startIndex: token.startIndex,
           node,
-          brackets: matchBrackets && brackets!.match(token.scopes),
+          brackets: matchBrackets && brackets!.match(scopes),
         }
-      }))
+      }
+      tokens[li] = scannedLine
       stack = result.ruleStack
     }
     return { tokens, stack }
@@ -152,22 +190,51 @@ export function tokenizeWithThemes(
     return
   const { tokens: scanned, stack } = result
 
-  return themes.map((themeInput, themeIndex) => {
+  const themeCount = themes.length
+  const themeColorKeys: string[] = []
+  const themeNames: string[] = []
+  const resolvedColorMaps: string[][] = []
+  const themeStacks: Record<string, StateStack> = {}
+  const rootAttributesPerTheme: number[] = []
+
+  // Pre-compute attributes for every visited ScopeNode across all themes
+  // and build restacked GrammarStates per theme.
+  const defaultLangId = grammar._basicScopeAttributesProvider.getDefaultAttributes().languageId
+
+  const allNodes: ScopeNode[] = []
+  const collectNodes = (map: Map<string, ScopeNode>): void => {
+    for (const node of map.values()) {
+      allNodes.push(node)
+      if (node.children)
+        collectNodes(node.children)
+    }
+  }
+  collectNodes(roots)
+
+  for (let themeIndex = 0; themeIndex < themeCount; themeIndex++) {
+    const themeEntry = themes[themeIndex]
+    const themeInput = themeEntry.theme
+    themeColorKeys[themeIndex] = themeEntry.color
     const { theme, colorMap } = primitive.setTheme(themeInput)
+    themeNames[themeIndex] = typeof themeInput === 'string'
+      ? themeInput
+      : theme.name
     const colorReplacements = resolveColorReplacements(theme, options)
+    resolvedColorMaps[themeIndex] = buildResolvedColorMap(colorMap, colorReplacements)
+
     const provider = grammar.themeProvider
     const defaults = provider.getDefaults()
     const rootAttributes = EncodedTokenMetadata.set(
       0,
-      grammar._basicScopeAttributesProvider.getDefaultAttributes().languageId,
+      defaultLangId,
       NOT_SET_TOKEN_TYPE,
       null,
       defaults.fontStyle,
       defaults.foregroundId,
       defaults.backgroundId,
     )
+    rootAttributesPerTheme[themeIndex] = rootAttributes
 
-    // Same as `AttributedScopeStack.createRootAndLookUpScopeName()` and `_pushAttributed()`
     const attributesOf = (node: ScopeNode | null): number => {
       const pending: ScopeNode[] = []
       while (node && node.attributes[themeIndex] === undefined) {
@@ -176,70 +243,142 @@ export function tokenizeWithThemes(
       }
       let attributes = node ? node.attributes[themeIndex] : rootAttributes
       for (let i = pending.length - 1; i >= 0; i--) {
-        const basic = grammar.getMetadataForScope(pending[i].scopeName)
-        const style = provider.themeMatch(pending[i])
+        const cur = pending[i]
+        const basic = grammar.getMetadataForScope(cur.scopeName)
+        const style = provider.themeMatch(cur)
         attributes = EncodedTokenMetadata.set(
           attributes,
           basic.languageId,
           basic.tokenType,
           null,
-          style ? style.fontStyle : -1,
+          style
+            ? style.fontStyle
+            : -1,
           style ? style.foregroundId : 0,
           style ? style.backgroundId : 0,
         )
-        pending[i].attributes[themeIndex] = attributes
+        cur.attributes[themeIndex] = attributes
       }
       return attributes
     }
 
-    const final: ThemedToken[][] = []
-    for (let i = 0; i < lines.length; i++) {
-      const [line, lineOffset] = lines[i]
-      const lineTokens = scanned[i]
-      if (!lineTokens) {
-        final.push(line === ''
-          ? []
-          : [{ content: line, offset: lineOffset, color: '', fontStyle: 0 }])
-        continue
-      }
-
-      const actual: ThemedToken[] = []
-      let start = -1
-      let metadata = 0
-      const push = (end: number): void => {
-        if (start === end)
-          return
-        actual.push({
-          content: line.substring(start, end),
-          offset: lineOffset + start,
-          color: applyColorReplacements(colorMap[EncodedTokenMetadata.getForeground(metadata)], colorReplacements),
-          fontStyle: EncodedTokenMetadata.getFontStyle(metadata) as FontStyle,
-        })
-      }
-      // Same as the binary branch of vscode-textmate's `LineTokens.produceFromScopes()`
-      for (let j = 0; j < lineTokens.length; j++) {
-        let next = attributesOf(lineTokens[j].node)
-        if (brackets?.matchesAlways || lineTokens[j].brackets)
-          next = EncodedTokenMetadata.set(next, 0, NOT_SET_TOKEN_TYPE, true, -1, 0, 0)
-        if (start !== -1 && next === metadata)
-          continue
-        if (start !== -1)
-          push(lineTokens[j].startIndex)
-        start = lineTokens[j].startIndex
-        metadata = next
-      }
-      push(line.length)
-      final.push(actual)
-    }
+    for (let ni = 0; ni < allNodes.length; ni++)
+      attributesOf(allNodes[ni])
 
     const themeStack = themeIndex === 0
       ? stack
       : restack(stack as StateStackImpl, childOf, attributesOf)
-    return {
-      tokens: final,
-      state: new GrammarState(themeStack, grammar.name, theme.name),
+    themeStacks[themeNames[themeIndex]] = themeStack
+  }
+
+  // Emit aligned `ThemedTokenWithVariants[][]` in a single pass!
+  const lineCount = lines.length
+  const mergedTokens: ThemedTokenWithVariants[][] = []
+  const curMeta = new Int32Array(themeCount)
+  const nextMeta = new Int32Array(themeCount)
+
+  // Pre-build the empty-style variants object for skipped long lines
+  const makeSkippedVariants = (): Record<string, TokenStyles> => {
+    const v: Record<string, TokenStyles> = {}
+    for (let t = 0; t < themeCount; t++)
+      v[themeColorKeys[t]] = { color: '', fontStyle: 0 }
+    return v
+  }
+
+  for (let i = 0; i < lineCount; i++) {
+    const lineEntry = lines[i]
+    const line = lineEntry[0]
+    const lineOffset = lineEntry[1]
+    const lineTokens = scanned[i]
+
+    if (!lineTokens) {
+      mergedTokens[i] = line === ''
+        ? []
+        : [
+            {
+              content: line,
+              offset: lineOffset,
+              variants: makeSkippedVariants(),
+            },
+          ]
+      continue
     }
-  })
+
+    const lineLen = line.length
+    const actual: ThemedTokenWithVariants[] = []
+    let start = -1
+    let prevNode: ScopeNode | null | undefined
+    let prevBrackets = false
+
+    for (let j = 0, tokLen = lineTokens.length; j < tokLen; j++) {
+      const tok = lineTokens[j]
+      const node = tok.node
+      const hasBracket = bracketsAlways || tok.brackets
+
+      // Fast path: identical scope node and bracket flag => identical metadata in every theme
+      if (start !== -1 && node === prevNode && hasBracket === prevBrackets)
+        continue
+
+      let allSame = start !== -1
+      for (let t = 0; t < themeCount; t++) {
+        let next = node ? node.attributes[t] : rootAttributesPerTheme[t]
+        if (hasBracket)
+          next = EncodedTokenMetadata.set(next, 0, NOT_SET_TOKEN_TYPE, true, -1, 0, 0)
+        nextMeta[t] = next
+        if (allSame && next !== curMeta[t])
+          allSame = false
+      }
+
+      if (allSame) {
+        prevNode = node
+        prevBrackets = hasBracket
+        continue
+      }
+
+      if (start !== -1 && start !== tok.startIndex) {
+        const variants: Record<string, TokenStyles> = {}
+        for (let t = 0; t < themeCount; t++) {
+          const meta = curMeta[t]
+          variants[themeColorKeys[t]] = {
+            color: resolvedColorMaps[t][EncodedTokenMetadata.getForeground(meta)],
+            fontStyle: EncodedTokenMetadata.getFontStyle(meta) as FontStyle,
+          }
+        }
+        actual.push({
+          content: line.substring(start, tok.startIndex),
+          offset: lineOffset + start,
+          variants,
+        })
+      }
+
+      start = tok.startIndex
+      prevNode = node
+      prevBrackets = hasBracket
+      for (let t = 0; t < themeCount; t++)
+        curMeta[t] = nextMeta[t]
+    }
+    if (start !== -1 && start !== lineLen) {
+      const variants: Record<string, TokenStyles> = {}
+      for (let t = 0; t < themeCount; t++) {
+        const meta = curMeta[t]
+        variants[themeColorKeys[t]] = {
+          color: resolvedColorMaps[t][EncodedTokenMetadata.getForeground(meta)],
+          fontStyle: EncodedTokenMetadata.getFontStyle(meta) as FontStyle,
+        }
+      }
+      actual.push({
+        content: line.substring(start, lineLen),
+        offset: lineOffset + start,
+        variants,
+      })
+    }
+    mergedTokens[i] = actual
+  }
+
+  return {
+    tokens: mergedTokens,
+    state: new GrammarState(themeStacks, grammar.name),
+  }
 }
 
 /**

@@ -7,7 +7,10 @@ const builtInTransformers: ShikiTransformer[] = [
 ]
 
 export function getTransformers(options: TransformerOptions): ShikiTransformer[] {
-  const transformers = sortTransformersByEnforcement(options.transformers || [])
+  const userTransformers = options.transformers
+  if (!userTransformers || userTransformers.length === 0)
+    return builtInTransformers
+  const transformers = sortTransformersByEnforcement(userTransformers)
   return [
     ...transformers.pre,
     ...transformers.normal,
