@@ -490,4 +490,93 @@ print("hello")
     expect(() => guessEmbeddedLanguages(code, '__proto__', highlighter)).not.toThrow()
     expect(guessEmbeddedLanguages(code, '__proto__', highlighter)).toEqual(['typescript'])
   })
+
+  it('detects punctuation-containing language IDs in asciidoc and latex and resolves aliases', () => {
+    const adocCode = [
+      '[source,c++]',
+      '----',
+      'int main() {}',
+      '----',
+      '[source,c#,linenums]',
+      '----',
+      'class Program {}',
+      '----',
+      '[source, f# ]',
+      '----',
+      'let x = 1',
+      '----',
+      '[source,objective-c++]',
+      '----',
+      '@interface Foo @end',
+      '----',
+    ].join('\n')
+
+    expect(guessEmbeddedLanguages(adocCode, 'asciidoc')).toEqual(
+      expect.arrayContaining(['c++', 'c#', 'f#', 'objective-c++']),
+    )
+
+    const latexCode = [
+      '\\begin{minted}{c++}',
+      'int main() {}',
+      '\\end{minted}',
+      '\\begin{minted}[linenos]{ c# }',
+      'class Program {}',
+      '\\end{minted}',
+      '\\begin{pyglist}{f#}',
+      'let x = 1',
+      '\\end{pyglist}',
+      '\\begin{lstlisting}[language={ c++ }]',
+      'int x = 0;',
+      '\\end{lstlisting}',
+      '\\begin{lstlisting}[caption=Demo, language=objective-c++]',
+      '@interface Foo @end',
+      '\\end{lstlisting}',
+    ].join('\n')
+
+    expect(guessEmbeddedLanguages(latexCode, 'latex')).toEqual(
+      expect.arrayContaining(['c++', 'c#', 'f#', 'objective-c++']),
+    )
+
+    const highlighter = createMockHighlighter({
+      bundled: [
+        'asciidoc',
+        'latex',
+        'cpp',
+        'csharp',
+        'fsharp',
+        'objective-cpp',
+      ],
+      loaded: { asciidoc: 'asciidoc', latex: 'latex' },
+      aliases: {
+        'c++': 'cpp',
+        'c#': 'csharp',
+        'f#': 'fsharp',
+        'objective-c++': 'objective-cpp',
+      },
+    })
+
+    expect(guessEmbeddedLanguages(adocCode, 'asciidoc', highlighter)).toEqual(
+      expect.arrayContaining([
+        'cpp',
+        'csharp',
+        'fsharp',
+        'objective-cpp',
+      ]),
+    )
+    expect(guessEmbeddedLanguages(latexCode, 'latex', highlighter)).toEqual(
+      expect.arrayContaining([
+        'cpp',
+        'csharp',
+        'fsharp',
+        'objective-cpp',
+      ]),
+    )
+  })
+
+  it('handles adversarial repeated empty language= attributes in lstlisting in linear time', () => {
+    const adversarial = `\\begin{lstlisting}[${'language= ,'.repeat(4000)}`
+    const start = performance.now()
+    expect(guessEmbeddedLanguages(adversarial, 'latex')).toEqual(['lstlisting'])
+    expect(performance.now() - start).toBeLessThan(200)
+  })
 })

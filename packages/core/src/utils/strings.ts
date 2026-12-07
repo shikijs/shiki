@@ -15,9 +15,9 @@ const RE_TOML_FRONTMATTER = /^\s*\+\+\+\r?\n[\s\S]*?\r?\n\+\+\+(?:\r?\n|\s*$)/
 const RE_SVELTE_COMPONENT_DOC = /<!--\s*@component\b/
 const RE_PUG_FILTER = /^[ \t]*:(sass|scss|stylus|coffee)(?=[(\s]|$)/gm
 const RE_HAML_FILTER = /^[ \t]*:(sass|coffee|markdown)(?=\s|$)/gm
-const RE_ASCIIDOC_SOURCE = /^\[source,\s*([\w-]+)(?=[,\]\s])/gm
-const RE_LATEX_MINTED = /\\begin\{(?:minted|pyglist)\}(?:\[[^\][]*\])?\{([\w-]+)\}/g
-const RE_LATEX_LSTLISTING = /\\begin\{lstlisting\}\[[^\][]*language\s*=\s*\{?([\w-]+)/gi
+const RE_ASCIIDOC_SOURCE = /^\[source,\s*([^\s,\]]+)(?=[,\]\s])/gm
+const RE_LATEX_MINTED = /\\begin\{(?:minted|pyglist)\}(?:\[[^\][]*\])?\{\s*([^\s{}]+)\s*\}/g
+const RE_LATEX_LSTLISTING = /\\begin\{lstlisting\}\[[^\][]*\blanguage\s*=\s*(?:\{\s*)?([^\s,{}\]]+)/gi
 
 /**
  * Creates a converter between index and position in a code block.

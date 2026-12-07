@@ -1,6 +1,8 @@
+import type { GrammarState, ThemedToken } from '@shikijs/types'
+import type { Root } from 'hast'
 import { guessEmbeddedLanguages } from '@shikijs/core'
 import { createJavaScriptRawEngine, createJavaScriptRegexEngine } from '@shikijs/engine-javascript'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
 
 const MDX_YAML_AND_FENCES = `---
 title: Demo
@@ -380,5 +382,153 @@ describe('shorthands with embedded sub-grammars (mdx)', () => {
       lang: 'mdx',
       theme: 'vitesse-light',
     })).toBe(precompiledHtml)
+  })
+
+  it('loads punctuation-containing sub-grammars in asciidoc shorthand', async () => {
+    const shiki = await import('../src')
+    const code = [
+      '[source,c++]',
+      '----',
+      'int main() { return 0; }',
+      '----',
+      '',
+      '[source,c#]',
+      '----',
+      'class App {}',
+      '----',
+      '',
+      '[source,f#]',
+      '----',
+      'let value = 1',
+      '----',
+    ].join('\n')
+
+    using ref = await shiki.createHighlighter({
+      langs: [
+        'asciidoc',
+        'c++',
+        'c#',
+        'f#',
+      ],
+      themes: ['vitesse-light'],
+    })
+
+    const html = await shiki.codeToHtml(code, {
+      lang: 'asciidoc',
+      theme: 'vitesse-light',
+    })
+    expect(html).toBe(ref.codeToHtml(code, {
+      lang: 'asciidoc',
+      theme: 'vitesse-light',
+    }))
+
+    const singleton = await shiki.getSingletonHighlighter()
+    expect(singleton.getLoadedLanguages()).toEqual(
+      expect.arrayContaining([
+        'asciidoc',
+        'cpp',
+        'csharp',
+        'fsharp',
+      ]),
+    )
+    singleton.dispose()
+  })
+
+  it('loads punctuation-containing sub-grammars in latex shorthand', async () => {
+    const shiki = await import('../src')
+    const code = [
+      '\\begin{minted}{c++}',
+      'int main() { return 0; }',
+      '\\end{minted}',
+      '',
+      '\\begin{pyglist}{c#}',
+      'class App {}',
+      '\\end{pyglist}',
+      '',
+      '\\begin{lstlisting}[language={ c++ }]',
+      'int x = 0;',
+      '\\end{lstlisting}',
+      '',
+      '\\begin{lstlisting}[caption=FSharp, language=f#]',
+      'let value = 1',
+      '\\end{lstlisting}',
+    ].join('\n')
+
+    using ref = await shiki.createHighlighter({
+      langs: [
+        'latex',
+        'c++',
+        'c#',
+        'f#',
+      ],
+      themes: ['vitesse-light'],
+    })
+
+    const html = await shiki.codeToHtml(code, {
+      lang: 'latex',
+      theme: 'vitesse-light',
+    })
+    expect(html).toBe(ref.codeToHtml(code, {
+      lang: 'latex',
+      theme: 'vitesse-light',
+    }))
+
+    const singleton = await shiki.getSingletonHighlighter()
+    expect(singleton.getLoadedLanguages()).toEqual(
+      expect.arrayContaining([
+        'latex',
+        'cpp',
+        'csharp',
+        'fsharp',
+      ]),
+    )
+    singleton.dispose()
+  })
+
+  it('returns undefined for untracked elements and preserves overloads in getLastGrammarState shorthand', async () => {
+    const shiki = await import('../src')
+
+    const untrackedTokens: ThemedToken[][] = [
+      [
+        { content: 'const x = 1', offset: 0 },
+      ],
+    ]
+    const untrackedTokensPromise = shiki.getLastGrammarState(untrackedTokens)
+    expectTypeOf(untrackedTokensPromise).toEqualTypeOf<Promise<GrammarState | undefined>>()
+    expect(await untrackedTokensPromise).toBeUndefined()
+
+    const untrackedHast: Root = { type: 'root', children: [] }
+    const untrackedHastPromise = shiki.getLastGrammarState(untrackedHast)
+    expectTypeOf(untrackedHastPromise).toEqualTypeOf<Promise<GrammarState | undefined>>()
+    expect(await untrackedHastPromise).toBeUndefined()
+
+    const trackedTokens = await shiki.codeToTokensBase('let value:', {
+      lang: 'ts',
+      theme: 'vitesse-light',
+    })
+    const trackedTokensState = await shiki.getLastGrammarState(trackedTokens)
+    expect(trackedTokensState).toBeDefined()
+    expect(trackedTokensState?.lang).toBe('typescript')
+    expect(trackedTokensState?.getScopes()).toContain('meta.type.annotation.ts')
+
+    const trackedHast = await shiki.codeToHast('let value:', {
+      lang: 'ts',
+      theme: 'vitesse-light',
+    })
+    const trackedHastState = await shiki.getLastGrammarState(trackedHast)
+    expect(trackedHastState).toBeDefined()
+    expect(trackedHastState?.lang).toBe('typescript')
+    expect(trackedHastState?.getScopes()).toContain('meta.type.annotation.ts')
+
+    const stringStatePromise = shiki.getLastGrammarState('let value:', {
+      lang: 'ts',
+      theme: 'vitesse-light',
+    })
+    expectTypeOf(stringStatePromise).toEqualTypeOf<Promise<GrammarState>>()
+    const stringState = await stringStatePromise
+    expect(stringState.getScopes()).toContain('meta.type.annotation.ts')
+
+    const singleton = await shiki.getSingletonHighlighter()
+    singleton.dispose()
   })
 })

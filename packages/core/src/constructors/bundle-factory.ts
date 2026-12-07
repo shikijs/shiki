@@ -168,7 +168,7 @@ export interface ShorthandsBundle<L extends string, T extends string> {
    * A singleton highlighter it maintained internally.
    */
   getLastGrammarState: {
-    (element: ThemedToken[][] | Root, options?: never): Promise<GrammarState>
+    (element: ThemedToken[][] | Root, options?: never): Promise<GrammarState | undefined>
     (code: string, options: CodeToTokensBaseOptions<L, T>): Promise<GrammarState>
   }
 }
@@ -243,6 +243,21 @@ export function createSingletonShorthands<L extends string, T extends string>(
     return shiki
   }
 
+  function getLastGrammarState(element: ThemedToken[][] | Root, options?: never): Promise<GrammarState | undefined>
+  function getLastGrammarState(code: string, options: CodeToTokensBaseOptions<L, T>): Promise<GrammarState>
+  async function getLastGrammarState(
+    code: string | ThemedToken[][] | Root,
+    options?: CodeToTokensBaseOptions<L, T>,
+  ): Promise<GrammarState | undefined> {
+    if (typeof code === 'string') {
+      const opts = options ?? {}
+      const shiki = await get(code, opts)
+      return shiki.getLastGrammarState(code, opts)
+    }
+    const shiki = await getSingletonHighlighter()
+    return shiki.getLastGrammarState(code)
+  }
+
   return {
     getSingletonHighlighter(options) {
       return getSingletonHighlighter(options)
@@ -273,14 +288,6 @@ export function createSingletonShorthands<L extends string, T extends string>(
       return shiki.codeToTokensWithThemes(code, options)
     },
 
-    async getLastGrammarState(code: string | ThemedToken[][] | Root, options?: CodeToTokensBaseOptions<L, T>) {
-      if (typeof code === 'string') {
-        const opts = options ?? {}
-        const shiki = await get(code, opts)
-        return shiki.getLastGrammarState(code, opts)
-      }
-      const shiki = await getSingletonHighlighter()
-      return shiki.getLastGrammarState(code)!
-    },
+    getLastGrammarState,
   }
 }
