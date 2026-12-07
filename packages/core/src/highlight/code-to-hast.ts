@@ -2,7 +2,7 @@ import type {
   CodeToHastOptions,
   CodeToHastRenderOptions,
   GrammarState,
-  ShikiInternal,
+  ShikiPrimitive,
   ShikiTransformerContext,
   ShikiTransformerContextCommon,
   ShikiTransformerContextSource,
@@ -14,27 +14,36 @@ import type {
   Text,
 } from 'hast'
 
-import { FontStyle } from '@shikijs/vscode-textmate'
-import { getLastGrammarStateFromMap, setLastGrammarStateToMap } from '../textmate/grammar-state'
-import { addClassToHast, getTokenStyleObject, stringifyTokenStyle } from '../utils'
+import { getLastGrammarStateFromMap, setLastGrammarStateToMap } from '@shikijs/primitive'
+import { addClassToHast } from '../utils'
 import { getTransformers } from './_get-transformers'
+import {
+  getTokenStyleString,
+  mergeAdjacentStyledTokens,
+  mergeWhitespaceTokens,
+  splitWhitespaceTokens,
+} from './_internal'
 import { codeToTokens } from './code-to-tokens'
 
 export function codeToHast(
-  internal: ShikiInternal,
+  primitive: ShikiPrimitive,
   code: string,
   options: CodeToHastOptions,
   transformerContext: ShikiTransformerContextCommon = {
     meta: {},
     options,
-    codeToHast: (_code, _options) => codeToHast(internal, _code, _options),
-    codeToTokens: (_code, _options) => codeToTokens(internal, _code, _options),
+    codeToHast: (_code, _options) => codeToHast(primitive, _code, _options),
+    codeToTokens: (_code, _options) => codeToTokens(primitive, _code, _options),
   },
 ): Root {
+  const transformers = getTransformers(options)
   let input = code
 
-  for (const transformer of getTransformers(options))
-    input = transformer.preprocess?.call(transformerContext, input, options) || input
+  for (let i = 0; i < transformers.length; i++) {
+    const fn = transformers[i].preprocess
+    if (fn)
+      input = fn.call(transformerContext, input, options) || input
+  }
 
   let {
     tokens,
@@ -43,7 +52,7 @@ export function codeToHast(
     themeName,
     rootStyle,
     grammarState,
-  } = codeToTokens(internal, input, options)
+  } = codeToTokens(primitive, input, options)
 
   const {
     mergeWhitespaces = true,
@@ -66,8 +75,11 @@ export function codeToHast(
     },
   }
 
-  for (const transformer of getTransformers(options))
-    tokens = transformer.tokens?.call(contextSource, tokens) || tokens
+  for (let i = 0; i < transformers.length; i++) {
+    const fn = transformers[i].tokens
+    if (fn)
+      tokens = fn.call(contextSource, tokens) || tokens
+  }
 
   return tokensToHast(
     tokens,
@@ -76,7 +88,9 @@ export function codeToHast(
       fg,
       bg,
       themeName,
-      rootStyle,
+      rootStyle: options.rootStyle === false
+        ? false
+        : options.rootStyle ?? rootStyle,
     },
     contextSource,
     grammarState,
@@ -90,6 +104,26 @@ export function tokensToHast(
   grammarState: GrammarState | undefined = getLastGrammarStateFromMap(tokens),
 ): Root {
   const transformers = getTransformers(options)
+  const tLen = transformers.length
+
+  let hasSpanHook = false
+  let hasLineHook = false
+  let hasCodeHook = false
+  let hasPreHook = false
+  let hasRootHook = false
+  for (let i = 0; i < tLen; i++) {
+    const t = transformers[i]
+    if (t.span)
+      hasSpanHook = true
+    if (t.line)
+      hasLineHook = true
+    if (t.code)
+      hasCodeHook = true
+    if (t.pre)
+      hasPreHook = true
+    if (t.root)
+      hasRootHook = true
+  }
 
   const lines: (Element | Text)[] = []
   const root: Root = {
@@ -102,25 +136,33 @@ export function tokensToHast(
     tabindex = '0',
   } = options
 
+  const properties: Element['properties'] = {
+    class: `shiki ${options.themeName || ''}`,
+  }
+
+  if (options.rootStyle !== false) {
+    if (options.rootStyle != null)
+      properties.style = options.rootStyle
+    else
+      properties.style = `background-color:${options.bg};color:${options.fg}`
+  }
+
+  if (tabindex !== false && tabindex != null)
+    properties.tabindex = tabindex.toString()
+
+  if (options.meta) {
+    for (const [key, value] of Object.entries(options.meta)) {
+      if (!key.startsWith('_'))
+        properties[key] = value
+    }
+  }
+
   let preNode: Element = {
     type: 'element',
     tagName: 'pre',
-    properties: {
-      class: `shiki ${options.themeName || ''}`,
-      style: options.rootStyle || `background-color:${options.bg};color:${options.fg}`,
-      ...(tabindex !== false && tabindex != null)
-        ? {
-            tabindex: tabindex.toString(),
-          }
-        : {},
-      ...Object.fromEntries(
-        Array.from(
-          Object.entries(options.meta || {}),
-        )
-          .filter(([key]) => !key.startsWith('_')),
-      ),
-    },
+    properties,
     children: [],
+    data: options.data as any,
   }
 
   let codeNode: Element = {
@@ -159,12 +201,23 @@ export function tokensToHast(
     },
   }
 
-  tokens.forEach((line, idx) => {
+  const isClassic = structure === 'classic'
+  const isInline = structure === 'inline'
+
+  for (let idx = 0, lineCount = tokens.length; idx < lineCount; idx++) {
+    const line = tokens[idx]
     if (idx) {
-      if (structure === 'inline')
-        root.children.push({ type: 'element', tagName: 'br', properties: {}, children: [] })
-      else if (structure === 'classic')
+      if (isInline) {
+        root.children.push({
+          type: 'element',
+          tagName: 'br',
+          properties: {},
+          children: [],
+        })
+      }
+      else if (isClassic) {
         lines.push({ type: 'text', value: '\n' })
+      }
     }
 
     let lineNode: Element = {
@@ -175,57 +228,80 @@ export function tokensToHast(
     }
 
     let col = 0
+    const lineChildren = lineNode.children
 
-    for (const token of line) {
+    for (let ti = 0, tokLen = line.length; ti < tokLen; ti++) {
+      const token = line[ti]
+      const tokenProps: Element['properties'] = token.htmlAttrs
+        ? { ...token.htmlAttrs }
+        : {}
+      const style = getTokenStyleString(token)
+      if (style)
+        tokenProps.style = style
+
       let tokenNode: Element = {
         type: 'element',
         tagName: 'span',
-        properties: {
-          ...token.htmlAttrs,
-        },
-        children: [{ type: 'text', value: token.content }],
+        properties: tokenProps,
+        children: [
+          { type: 'text', value: token.content },
+        ],
       }
 
-      const style = stringifyTokenStyle(token.htmlStyle || getTokenStyleObject(token))
-      if (style)
-        tokenNode.properties.style = style
+      if (hasSpanHook) {
+        for (let i = 0; i < tLen; i++) {
+          const fn = transformers[i].span
+          if (fn)
+            tokenNode = fn.call(context, tokenNode, idx + 1, col, lineNode, token) || tokenNode
+        }
+      }
 
-      for (const transformer of transformers)
-        tokenNode = transformer?.span?.call(context, tokenNode, idx + 1, col, lineNode, token) || tokenNode
-
-      if (structure === 'inline')
+      if (isInline)
         root.children.push(tokenNode)
-      else if (structure === 'classic')
-        lineNode.children.push(tokenNode)
+      else if (isClassic)
+        lineChildren.push(tokenNode)
       col += token.content.length
     }
 
-    if (structure === 'classic') {
-      for (const transformer of transformers)
-        lineNode = transformer?.line?.call(context, lineNode, idx + 1) || lineNode
+    if (isClassic) {
+      if (hasLineHook) {
+        for (let i = 0; i < tLen; i++) {
+          const fn = transformers[i].line
+          if (fn)
+            lineNode = fn.call(context, lineNode, idx + 1) || lineNode
+        }
+      }
 
       lineNodes.push(lineNode)
       lines.push(lineNode)
     }
-    else if (structure === 'inline') {
+    else if (isInline) {
       lineNodes.push(lineNode)
     }
-  })
+  }
 
-  if (structure === 'classic') {
-    for (const transformer of transformers)
-      codeNode = transformer?.code?.call(context, codeNode) || codeNode
+  if (isClassic) {
+    if (hasCodeHook) {
+      for (let i = 0; i < tLen; i++) {
+        const fn = transformers[i].code
+        if (fn)
+          codeNode = fn.call(context, codeNode) || codeNode
+      }
+    }
 
     preNode.children.push(codeNode)
 
-    for (const transformer of transformers)
-      preNode = transformer?.pre?.call(context, preNode) || preNode
+    if (hasPreHook) {
+      for (let i = 0; i < tLen; i++) {
+        const fn = transformers[i].pre
+        if (fn)
+          preNode = fn.call(context, preNode) || preNode
+      }
+    }
 
     root.children.push(preNode)
   }
-  else if (structure === 'inline') {
-    // For inline structure, we need to invoke code hooks for transformers like decorations
-    // Build a synthetic code structure from the root's children
+  else if (isInline) {
     const syntheticLines: Element[] = []
     let currentLine: Element = {
       type: 'element',
@@ -258,14 +334,24 @@ export function tokensToHast(
     }
 
     let transformedCode = syntheticCode
-    for (const transformer of transformers)
-      transformedCode = transformer?.code?.call(context, transformedCode) || transformedCode
+    if (hasCodeHook) {
+      for (let i = 0; i < tLen; i++) {
+        const fn = transformers[i].code
+        if (fn)
+          transformedCode = fn.call(context, transformedCode) || transformedCode
+      }
+    }
 
-    // Extract the transformed children back to root
     root.children = []
     for (let i = 0; i < transformedCode.children.length; i++) {
-      if (i > 0)
-        root.children.push({ type: 'element', tagName: 'br', properties: {}, children: [] })
+      if (i > 0) {
+        root.children.push({
+          type: 'element',
+          tagName: 'br',
+          properties: {},
+          children: [],
+        })
+      }
 
       const line = transformedCode.children[i]
       if (line.type === 'element')
@@ -274,124 +360,16 @@ export function tokensToHast(
   }
 
   let result = root
-  for (const transformer of transformers)
-    result = transformer?.root?.call(context, result) || result
+  if (hasRootHook) {
+    for (let i = 0; i < tLen; i++) {
+      const fn = transformers[i].root
+      if (fn)
+        result = fn.call(context, result) || result
+    }
+  }
 
   if (grammarState)
     setLastGrammarStateToMap(result, grammarState)
 
   return result
-}
-
-function mergeWhitespaceTokens(tokens: ThemedToken[][]): ThemedToken[][] {
-  return tokens.map((line) => {
-    const newLine: ThemedToken[] = []
-    let carryOnContent = ''
-    let firstOffset = 0
-    line.forEach((token, idx) => {
-      const isDecorated = token.fontStyle && (
-        (token.fontStyle & FontStyle.Underline)
-        || (token.fontStyle & FontStyle.Strikethrough)
-      )
-      const couldMerge = !isDecorated
-      if (couldMerge && token.content.match(/^\s+$/) && line[idx + 1]) {
-        if (!firstOffset)
-          firstOffset = token.offset
-        carryOnContent += token.content
-      }
-      else {
-        if (carryOnContent) {
-          if (couldMerge) {
-            newLine.push({
-              ...token,
-              offset: firstOffset,
-              content: carryOnContent + token.content,
-            })
-          }
-          else {
-            newLine.push(
-              {
-                content: carryOnContent,
-                offset: firstOffset,
-              },
-              token,
-            )
-          }
-          firstOffset = 0
-          carryOnContent = ''
-        }
-        else {
-          newLine.push(token)
-        }
-      }
-    })
-    return newLine
-  })
-}
-
-function splitWhitespaceTokens(tokens: ThemedToken[][]): ThemedToken[][] {
-  return tokens.map((line) => {
-    return line.flatMap((token) => {
-      if (token.content.match(/^\s+$/))
-        return token
-      // eslint-disable-next-line regexp/no-super-linear-backtracking
-      const match = token.content.match(/^(\s*)(.*?)(\s*)$/)
-      if (!match)
-        return token
-      const [, leading, content, trailing] = match
-      if (!leading && !trailing)
-        return token
-
-      const expanded = [{
-        ...token,
-        offset: token.offset + leading.length,
-        content,
-      }]
-      if (leading) {
-        expanded.unshift({
-          content: leading,
-          offset: token.offset,
-        })
-      }
-      if (trailing) {
-        expanded.push({
-          content: trailing,
-          offset: token.offset + leading.length + content.length,
-        })
-      }
-      return expanded
-    })
-  })
-}
-
-function mergeAdjacentStyledTokens(tokens: ThemedToken[][]): ThemedToken[][] {
-  return tokens.map((line) => {
-    const newLine: ThemedToken[] = []
-    for (const token of line) {
-      if (newLine.length === 0) {
-        newLine.push({ ...token })
-        continue
-      }
-
-      const prevToken = newLine[newLine.length - 1]
-      const prevStyle = stringifyTokenStyle(prevToken.htmlStyle || getTokenStyleObject(prevToken))
-      const currentStyle = stringifyTokenStyle(token.htmlStyle || getTokenStyleObject(token))
-      const isPrevDecorated = prevToken.fontStyle && (
-        (prevToken.fontStyle & FontStyle.Underline)
-        || (prevToken.fontStyle & FontStyle.Strikethrough)
-      )
-      const isDecorated = token.fontStyle && (
-        (token.fontStyle & FontStyle.Underline)
-        || (token.fontStyle & FontStyle.Strikethrough)
-      )
-
-      if (!isPrevDecorated && !isDecorated && prevStyle === currentStyle) {
-        prevToken.content += token.content
-      }
-      else {
-        newLine.push({ ...token })
-      }
-    }
-    return newLine
-  })
 }

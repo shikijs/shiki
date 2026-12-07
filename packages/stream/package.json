@@ -1,0 +1,104 @@
+{
+  "name": "@shikijs/stream",
+  "type": "module",
+  "version": "4.6.1",
+  "description": "Streaming colorization for Shiki, useful for highlighting LLM outputs and other text streams",
+  "author": "Anthony Fu <anthonyfu117@hotmail.com>",
+  "license": "MIT",
+  "homepage": "https://github.com/shikijs/shiki#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shikijs/shiki.git",
+    "directory": "packages/stream"
+  },
+  "bugs": "https://github.com/shikijs/shiki/issues",
+  "keywords": [
+    "shiki",
+    "@shikijs/stream",
+    "streaming",
+    "llm"
+  ],
+  "sideEffects": false,
+  "exports": {
+    ".": "./dist/index.mjs",
+    "./vue": "./dist/vue.mjs",
+    "./react": "./dist/react.mjs",
+    "./solid": "./dist/solid.mjs",
+    "./svelte": "./dist/svelte.mjs"
+  },
+  "main": "./dist/index.mjs",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.mts",
+  "typesVersions": {
+    "*": {
+      "./vue": [
+        "./dist/vue.d.mts"
+      ],
+      "./react": [
+        "./dist/react.d.mts"
+      ],
+      "./svelte": [
+        "./dist/svelte.d.mts"
+      ],
+      "./solid": [
+        "./dist/solid.d.mts"
+      ],
+      "*": [
+        "./dist/*",
+        "./dist/index.d.mts"
+      ]
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "unbuild",
+    "dev": "unbuild --stub",
+    "prepublishOnly": "nr build",
+    "test": "vitest",
+    "play": "nr -C playground dev"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0",
+    "solid-js": "^1.9.0",
+    "svelte": "^5.0.0-0",
+    "vue": "^3.2.0"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    },
+    "solid-js": {
+      "optional": true
+    },
+    "svelte": {
+      "optional": true
+    },
+    "vue": {
+      "optional": true
+    }
+  },
+  "dependencies": {
+    "@shikijs/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@antfu/utils": "catalog:inlined",
+    "@babel/preset-typescript": "catalog:bundling",
+    "@rollup/plugin-babel": "catalog:bundling",
+    "@sveltejs/vite-plugin-svelte": "catalog:bundling",
+    "@types/react": "catalog:types",
+    "@types/react-dom": "catalog:types",
+    "babel-preset-solid": "catalog:bundling",
+    "happy-dom": "catalog:testing",
+    "react": "catalog:integrations",
+    "react-dom": "catalog:integrations",
+    "solid-js": "catalog:integrations",
+    "svelte": "catalog:integrations",
+    "unbuild": "catalog:bundling",
+    "vue": "catalog:docs"
+  }
+}

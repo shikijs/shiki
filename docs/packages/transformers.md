@@ -180,6 +180,7 @@ You can also highlight multiple lines with a single comment:
 // [\!code highlight:3]
 console.log('Highlighted')
 console.log('Highlighted')
+console.log('Highlighted')
 console.log('Not highlighted')
 ```
 
@@ -195,6 +196,7 @@ Renders:
 
 ```ts
 // [!code highlight:3]
+console.log('Highlighted')
 console.log('Highlighted')
 console.log('Highlighted')
 console.log('Not highlighted')
@@ -281,6 +283,7 @@ You can also focus multiple lines with a single comment:
 // [\!code focus:3]
 console.log('Focused')
 console.log('Focused')
+console.log('Focused')
 console.log('Not focused')
 ```
 ````
@@ -291,6 +294,7 @@ Renders:
 // [!code focus:3]
 console.log('Focused')
 console.log('Focused')
+console.log('Focused')
 console.log('Not focused')
 ```
 
@@ -298,18 +302,20 @@ console.log('Not focused')
 
 ### `transformerNotationErrorLevel`
 
-Use `[!code error]` and `[!code warning]` to mark a line with an error and warning levels.
+Use `[!code error]`, `[!code warning]`, and `[!code info]` to mark a line with an error, warning, or info levels.
 
 ````md
 ```ts
 console.log('No errors or warnings')
 console.error('Error') // [\!code error]
 console.warn('Warning') // [\!code warning]
+console.log('Info') // [\!code info]
 ```
 ````
 
 - Outputs: `<span class="line highlighted error">` for errors
 - Outputs: `<span class="line highlighted warning">` for warnings
+- Outputs: `<span class="line highlighted info">` for info
 - The outer `<pre>` tag is modified: `<pre class="has-highlighted">`
 
 With some additional CSS rules, you can make it look like this:
@@ -318,6 +324,7 @@ With some additional CSS rules, you can make it look like this:
 console.log('No errors or warnings')
 console.error('Error') // [!code error]
 console.warn('Warning') // [!code warning]
+console.log('Info') // [!code info]
 ```
 
 ---
@@ -325,6 +332,10 @@ console.warn('Warning') // [!code warning]
 ### `transformerRenderWhitespace`
 
 Render whitespaces (tabs and spaces) as individual spans, with classes `tab` and `space`.
+
+Options:
+
+- `position`: `'all' | 'boundary' | 'trailing' | 'leading'`. Default `'all'`.
 
 With some additional CSS rules, you can make it look like this:
 
@@ -397,6 +408,37 @@ pre.shiki .indent::before {
 ```
 
 :::
+
+---
+
+### `transformerRenderLineNumber`
+
+Render line numbers as individual spans, with class `line-number`.
+
+```ts
+import { transformerRenderLineNumber } from '@shikijs/transformers'
+
+const html = await codeToHtml(code, {
+  transformers: [
+    transformerRenderLineNumber(),
+  ],
+})
+```
+
+Options:
+
+- `start`: Start number. Default `1`.
+- `classLineNumber`: Class for line number. Default `'line-number'`.
+
+With some additional CSS rules, you can make it look like this:
+
+```css
+pre.shiki .line-number {
+  user-select: none;
+  opacity: 0.5;
+  margin-right: 1em;
+}
+```
 
 ---
 
@@ -543,4 +585,46 @@ CSS output:
   --shiki-dark-bg: #121212;
   --shiki-light-bg: #ffffff;
 }
+```
+
+### `transformerRemoveComments`
+
+Remove comments from the code. It works by checking the internal grammar token metadata to determine if the token is a comment.
+
+This transformer requires `includeExplanation: true` to work.
+
+```ts
+import { transformerRemoveComments } from '@shikijs/transformers'
+
+const html = await codeToHtml(code, {
+  lang: 'ts',
+  includeExplanation: true, // [!code highlight]
+  transformers: [
+    transformerRemoveComments(), // [!code highlight]
+  ],
+})
+```
+
+Options:
+
+- `removeEmptyLines`: Remove lines that become empty after removing comments. Default `true`.
+
+For example:
+
+````md
+```js
+// This is a comment
+const x = 1 // Inline comment
+/* Block comment */
+const y = 2
+
+// Another comment
+```
+````
+
+Will renders:
+
+```js
+const x = 1
+const y = 2
 ```

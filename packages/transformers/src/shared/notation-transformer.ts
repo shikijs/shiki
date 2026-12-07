@@ -1,7 +1,9 @@
 import type { ShikiTransformer, ShikiTransformerContext } from '@shikijs/core'
 import type { Element, Text } from 'hast'
 import type { ParsedComments } from './parse-comments'
-import { parseComments, v1ClearEndCommentPrefix } from './parse-comments'
+import { parseComments, v1ClearEndCommentPrefix, v3ClearEndCommentPrefix } from './parse-comments'
+
+const RE_NOTATION = /#?\s*\[!code\b(?:\\.|[^\]])*\]/gi
 
 export type MatchAlgorithm = 'v1' | 'v3'
 
@@ -28,9 +30,7 @@ export function createCommentNotationTransformer(
   ) => boolean,
   matchAlgorithm: MatchAlgorithm | undefined,
 ): ShikiTransformer {
-  if (matchAlgorithm == null) {
-    matchAlgorithm = 'v3'
-  }
+  matchAlgorithm ??= 'v3'
 
   return {
     name,
@@ -51,7 +51,12 @@ export function createCommentNotationTransformer(
           continue
 
         let lineIdx = lines.indexOf(comment.line)
-        if (comment.isLineCommentOnly && matchAlgorithm !== 'v1')
+        const isStandaloneNotation = comment.info[1]
+          .replace(RE_NOTATION, '')
+          .replace(regex, '')
+          .trim()
+          .length === 0
+        if (comment.isLineCommentOnly && isStandaloneNotation && matchAlgorithm !== 'v1')
           lineIdx++
 
         let replaced = false
@@ -69,6 +74,8 @@ export function createCommentNotationTransformer(
 
         if (matchAlgorithm === 'v1')
           comment.info[1] = v1ClearEndCommentPrefix(comment.info[1])
+        else if (matchAlgorithm === 'v3')
+          comment.info[1] = v3ClearEndCommentPrefix(comment.info[1])
 
         const isEmpty = comment.info[1].trim().length === 0
         // ignore comment node
@@ -82,6 +89,18 @@ export function createCommentNotationTransformer(
           comment.line.children.splice(comment.line.children.indexOf(comment.token) - 1, 3)
         }
         else if (isEmpty) {
+          // Handle multi-token comments
+          if (comment.additionalTokens) {
+            // Remove additional tokens first (in reverse order to maintain indices)
+            for (let j = comment.additionalTokens.length - 1; j >= 0; j--) {
+              const additionalToken = comment.additionalTokens[j]
+              const tokenIndex = comment.line.children.indexOf(additionalToken)
+              if (tokenIndex !== -1) {
+                comment.line.children.splice(tokenIndex, 1)
+              }
+            }
+          }
+          // Remove the main token
           comment.line.children.splice(comment.line.children.indexOf(comment.token), 1)
         }
         else {
@@ -89,6 +108,16 @@ export function createCommentNotationTransformer(
 
           if (head.type === 'text') {
             head.value = comment.info.join('')
+
+            // For multi-token comments, clear the additional tokens
+            if (comment.additionalTokens) {
+              for (const additionalToken of comment.additionalTokens) {
+                const additionalHead = additionalToken.children[0]
+                if (additionalHead?.type === 'text') {
+                  additionalHead.value = ''
+                }
+              }
+            }
           }
         }
       }

@@ -7,9 +7,15 @@ Shiki in the command line.
 ## Usage
 
 The Shiki CLI works like `cat` command, but with syntax highlighting.
+It also supports remote files.
 
 ```bash
 npx @shikijs/cli README.md
+```
+
+```bash
+npx @shikijs/cli \
+  'https://github.com/shikijs/shiki/blob/main/taze.config.ts?raw=true'
 ```
 
 ## Install
@@ -62,6 +68,15 @@ Language is auto-inferred from the file extension. You can override it with `--l
 npx @shikijs/cli src/index.js --lang=ts
 ```
 
+### `--format`
+
+Specify the output format. Defaults to `ansi`.
+Supported values: `ansi`, `html`.
+
+```bash
+npx @shikijs/cli README.md --format=html
+```
+
 ## Node.js API
 
 The `@shikijs/cli` package also provides a Node.js API.
@@ -108,3 +123,18 @@ console.log(highlighted)
 1. `code: string`
 2. `lang: BundledLanguage`
 3. `theme: BundledTheme`
+
+and one optional parameter:
+
+4. `options?: CodeToANSIOptions`
+
+The color level of the emitted escape codes is explicit instead of being inferred from the environment, and defaults to `3` (truecolor). Use `options.colorLevel` to target a different level — pass the level reported by `ansis` to follow the current terminal, or `0` to get plain text:
+
+```ts
+import { codeToANSI } from '@shikijs/cli'
+import ansis from 'ansis'
+
+const highlighted = await codeToANSI(source, 'typescript', 'nord', {
+  colorLevel: ansis.level,
+})
+```

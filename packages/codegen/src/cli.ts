@@ -3,6 +3,8 @@ import { dirname, resolve } from 'node:path'
 import { cac } from 'cac'
 import { codegen } from '.'
 
+const RE_TYPESCRIPT_EXT = /\.[cm]?ts$/i
+
 const cli = cac('shiki-codegen')
 
 cli
@@ -16,16 +18,20 @@ cli
   .action(async (path, options) => {
     const output: string = resolve(path || 'shiki.bundle.ts')
 
-    const langs = ((Array.isArray(options.langs) ? options.langs.join(',') : options.langs || '') as string)
+    const langs = ((Array.isArray(options.langs)
+      ? options.langs.join(',')
+      : options.langs || '') as string)
       .split(',')
       .map(lang => lang.trim())
       .filter(Boolean)
-    const themes = ((Array.isArray(options.themes) ? options.themes.join(',') : options.themes || '') as string)
+    const themes = ((Array.isArray(options.themes)
+      ? options.themes.join(',')
+      : options.themes || '') as string)
       .split(',')
       .map(theme => theme.trim())
       .filter(Boolean)
 
-    const isTypeScript = !!output.match(/\.[cm]?ts$/i)
+    const isTypeScript = !!output.match(RE_TYPESCRIPT_EXT)
 
     if (!themes.length) {
       throw new Error('No themes specified, use --themes=theme-name to specify themes')

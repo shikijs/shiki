@@ -1,9 +1,30 @@
 import { createJavaScriptRegexEngine } from 'shiki'
 import { describe, expect, it } from 'vitest'
-import { codeToHtml, codeToTokens, codeToTokensBase, createShikiInternal } from '../src'
+import { codeToHtml, codeToTokens, codeToTokensBase, createShikiPrimitiveAsync, splitTokens } from '../src'
+
+describe('splitTokens', () => {
+  it('splits at contained breakpoints while preserving token order and fields', () => {
+    const tokens = [
+      [
+        { content: 'wxyz', marker: 'later', offset: 10 },
+        { content: 'abcd', marker: 'earlier', offset: 0 },
+      ],
+    ]
+
+    expect(splitTokens(tokens, [14, 2, 13, 11, 10, 4, 0, 2])).toEqual([
+      [
+        { content: 'w', marker: 'later', offset: 10 },
+        { content: 'xy', marker: 'later', offset: 11 },
+        { content: 'z', marker: 'later', offset: 13 },
+        { content: 'ab', marker: 'earlier', offset: 0 },
+        { content: 'cd', marker: 'earlier', offset: 2 },
+      ],
+    ])
+  })
+})
 
 it('includeExplanation', async () => {
-  using engine = await createShikiInternal({
+  using engine = await createShikiPrimitiveAsync({
     themes: [
       import('@shikijs/themes/vitesse-dark'),
     ],
@@ -17,15 +38,17 @@ it('includeExplanation', async () => {
   const caseFalse = await codeToTokensBase(engine, code, { lang: 'js', theme: 'vitesse-dark', includeExplanation: false })
   const caseTrue = await codeToTokensBase(engine, code, { lang: 'js', theme: 'vitesse-dark', includeExplanation: true })
   const caseScopeName = await codeToTokensBase(engine, code, { lang: 'js', theme: 'vitesse-dark', includeExplanation: 'scopeName' })
+  const caseTokenType = await codeToTokensBase(engine, code, { lang: 'js', theme: 'vitesse-dark', includeExplanation: 'tokenType' })
 
   expect(caseFalse).toMatchSnapshot('false')
   expect(caseTrue).toMatchSnapshot('true')
   expect(caseScopeName).toMatchSnapshot('scopeName')
+  expect(caseTokenType).toMatchSnapshot('tokenType')
 })
 
 describe('defaultColor light-dark()', () => {
   it('basic', async () => {
-    using engine = await createShikiInternal({
+    using engine = await createShikiPrimitiveAsync({
       themes: [
         import('@shikijs/themes/vitesse-light'),
         import('@shikijs/themes/vitesse-dark'),
@@ -53,7 +76,7 @@ describe('defaultColor light-dark()', () => {
   })
 
   it('with font style', async () => {
-    using engine = await createShikiInternal({
+    using engine = await createShikiPrimitiveAsync({
       themes: [
         import('@shikijs/themes/dracula'),
         import('@shikijs/themes/dracula-soft'),
@@ -82,7 +105,7 @@ describe('defaultColor light-dark()', () => {
   })
 
   it('defaultColor light-dark() with multiple themes', async () => {
-    using engine = await createShikiInternal({
+    using engine = await createShikiPrimitiveAsync({
       themes: [
         import('@shikijs/themes/vitesse-light'),
         import('@shikijs/themes/vitesse-dark'),
@@ -119,7 +142,7 @@ describe('defaultColor light-dark()', () => {
   })
 
   it('should throw when no light or dark theme is provided', async () => {
-    using engine = await createShikiInternal({
+    using engine = await createShikiPrimitiveAsync({
       themes: [
         import('@shikijs/themes/vitesse-light'),
         import('@shikijs/themes/vitesse-dark'),
@@ -167,7 +190,7 @@ describe('defaultColor light-dark()', () => {
 })
 
 it('colorsRendering none', async () => {
-  using engine = await createShikiInternal({
+  using engine = await createShikiPrimitiveAsync({
     themes: [
       import('@shikijs/themes/vitesse-light'),
       import('@shikijs/themes/vitesse-dark'),

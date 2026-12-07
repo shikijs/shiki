@@ -18,6 +18,8 @@ export * from './renderer-classic'
 export * from './renderer-rich'
 export * from './types'
 
+const RE_TWOSLASH = /\btwoslash\b/
+
 // internal
 type _CacheableTwoslashShikiFunction = (code: string, lang?: string, options?: TwoslashExecuteOptions, meta?: ShikiTransformerContextMeta) => TwoslashShikiReturn
 
@@ -69,7 +71,7 @@ export function createTransformerFactory(
 
     const trigger = explicitTrigger instanceof RegExp
       ? explicitTrigger
-      : /\btwoslash\b/
+      : RE_TWOSLASH
 
     if (!renderer)
       throw new ShikiTwoslashError('Missing renderer')
@@ -80,7 +82,9 @@ export function createTransformerFactory(
       filter = (lang, _, options) => {
         return langs.includes(lang)
           && (!explicitTrigger || trigger.test(options.meta?.__raw || ''))
-          && !disableTriggers.some(i => typeof i === 'string' ? options.meta?.__raw?.includes(i) : i.test(options.meta?.__raw || ''))
+          && !disableTriggers.some(i => typeof i === 'string'
+            ? options.meta?.__raw?.includes(i)
+            : i.test(options.meta?.__raw || ''))
       },
     } = options
 
@@ -111,7 +115,7 @@ export function createTransformerFactory(
         if (lang in langAlias)
           lang = langAlias[this.options.lang]
 
-        if (filter(lang, code, this.options)) {
+        if (filter(lang, code, this.options, this)) {
           try {
             const codeWithIncludes = includes.applyInclude(code)
 
@@ -142,7 +146,13 @@ export function createTransformerFactory(
         return splitTokens(
           tokens,
           twoslash.nodes.flatMap(i =>
-            ['hover', 'error', 'query', 'highlight', 'completion'].includes(i.type)
+            [
+              'hover',
+              'error',
+              'query',
+              'highlight',
+              'completion',
+            ].includes(i.type)
               ? [i.start, i.start + i.length]
               : [],
           ),
@@ -186,9 +196,16 @@ export function createTransformerFactory(
         const tokensMap: [line: number, charStart: number, charEnd: number, token: Element | Text][] = []
         this.lines.forEach((lineEl, line) => {
           let index = 0
-          for (const token of lineEl.children.flatMap(i => i.type === 'element' ? i.children || [] : []) as (Text | Element)[]) {
+          for (const token of lineEl.children.flatMap(i => i.type === 'element'
+            ? i.children || []
+            : []) as (Text | Element)[]) {
             if ('value' in token && typeof token.value === 'string') {
-              tokensMap.push([line, index, index + token.value.length, token])
+              tokensMap.push([
+                line,
+                index,
+                index + token.value.length,
+                token,
+              ])
               index += token.value.length
             }
           }
@@ -228,27 +245,40 @@ export function createTransformerFactory(
 
           const tokens = locateTextTokens(node.line, node.character, node.length)
 
-          if (!tokens.length && !(node.type === 'error' && renderer.nodesError)) {
+          // Errors may land past EOF (TS 1005 for an unclosed paren) with no matching tokens
+          if (!tokens.length && !(node.type === 'error' && (renderer.nodesError || renderer.lineError))) {
             onShikiError(new ShikiTwoslashError(`Cannot find tokens for node: ${JSON.stringify(node)}`), this.source, this.options.lang)
             continue
           }
 
           // Wrap tokens with new elements, all tokens has to be in the same line
           const wrapTokens = (fn: (children: ElementContent[]) => ElementContent[]): void => {
-            const line = this.lines[node.line]
+            let line = this.lines[node.line]
+            let start = node.character
+            let end = node.character + node.length
+
+            if (!line) {
+              // Clamp past-EOF errors onto the last rendered line
+              line = this.lines[this.lines.length - 1]
+              if (!line)
+                return
+              start = Number.POSITIVE_INFINITY
+              end = start
+            }
+
             let charIndex = 0
             let itemStart = line.children.length
             let itemEnd = 0
 
             line.children.forEach((token, index) => {
-              if (charIndex >= node.character && index < itemStart)
+              if (charIndex >= start && index < itemStart)
                 itemStart = index
-              if ((charIndex <= node.character + node.length) && index > itemEnd)
+              if ((charIndex <= end) && index > itemEnd)
                 itemEnd = index
               charIndex += getTokenString(token).length
             })
 
-            if ((charIndex <= node.character + node.length))
+            if (charIndex <= end)
               itemEnd = line.children.length
 
             const targets = line.children.slice(itemStart, itemEnd)

@@ -11,7 +11,11 @@ import { createTwoslashWithInlineCache } from '../../packages/vitepress-twoslash
 import { defaultHoverInfoProcessor } from '../../packages/vitepress-twoslash/src/index'
 import vite from './vite.config'
 
-const GUIDES: DefaultTheme.NavItemWithLink[] = [
+const RE_SHIKIJS_CORE = /_shikijs_core\w*\./g
+const RE_THEME_META = /\btheme:([\w,-]+)\b/
+const RE_DECORATIONS_META = /^\/\/ @decorations:(.*)\n/
+
+const GUIDES = [
   { text: 'Getting Started', link: '/guide/' },
   { text: 'Installation & Usage', link: '/guide/install' },
   { text: 'Bundles', link: '/guide/bundles' },
@@ -28,17 +32,18 @@ const GUIDES: DefaultTheme.NavItemWithLink[] = [
   { text: 'Custom Languages', link: '/guide/load-lang' },
   { text: 'Migration', link: '/guide/migrate' },
   { text: 'Compatibility Build', link: '/guide/compat' },
-]
+] as const satisfies (DefaultTheme.NavItemWithLink | DefaultTheme.SidebarItem)[]
 
-const REFERENCES: DefaultTheme.NavItemWithLink[] = [
+const REFERENCES = [
   { text: 'Themes', link: '/themes' },
   { text: 'Languages', link: '/languages' },
   { text: 'JavaScript Engine Compatibility', link: '/references/engine-js-compat' },
-]
+] as const satisfies (DefaultTheme.NavItemWithLink | DefaultTheme.SidebarItem)[]
 
-const INTEGRATIONS: DefaultTheme.NavItemWithLink[] = [
+const INTEGRATIONS = [
   { text: 'TypeScript Twoslash', link: '/packages/twoslash' },
   { text: 'markdown-it', link: '/packages/markdown-it' },
+  { text: 'markdown-exit', link: '/packages/markdown-exit' },
   { text: 'Rehype', link: '/packages/rehype' },
   { text: 'Monaco Editor', link: '/packages/monaco' },
   { text: 'VitePress', link: '/packages/vitepress' },
@@ -47,11 +52,14 @@ const INTEGRATIONS: DefaultTheme.NavItemWithLink[] = [
   { text: 'Astro', link: '/packages/astro' },
   { text: 'Common Transformers', link: '/packages/transformers' },
   { text: 'Colorized Brackets', link: '/packages/colorized-brackets' },
+  { text: 'Magic Move', link: '/packages/magic-move' },
+  { text: 'Stream', link: '/packages/stream' },
   { text: 'Codegen', link: '/packages/codegen' },
   { text: 'CLI', link: '/packages/cli' },
-]
+] as const satisfies (DefaultTheme.NavItemWithLink | DefaultTheme.SidebarItem)[]
 
 const BLOGS: DefaultTheme.NavItemWithLink[] = [
+  { text: 'Shiki v4.0', link: '/blog/v4' },
   { text: 'Shiki v3.0', link: '/blog/v3' },
   { text: 'Shiki v2.0', link: '/blog/v2' },
   { text: 'The Evolution of Shiki v1.0', link: 'https://nuxt.com/blog/shiki-v1' },
@@ -63,6 +71,7 @@ const VERSIONS: (DefaultTheme.NavItemWithLink | DefaultTheme.NavItemChildren)[] 
   { text: `Contributing`, link: 'https://github.com/shikijs/shiki/blob/main/CONTRIBUTING.md' },
   {
     items: [
+      { text: 'Migration from v3.0', link: '/blog/v4' },
       { text: 'Migration from v2.0', link: '/blog/v3' },
       { text: 'Migration from v1.0', link: '/blog/v2' },
       { text: 'Migration from v0.14', link: '/guide/migrate#migrate-from-v0-14' },
@@ -76,7 +85,7 @@ const withTwoslashInlineCache = createTwoslashWithInlineCache({
   processHoverInfo(info) {
     return defaultHoverInfoProcessor(info)
       // Remove shiki_core namespace
-      .replace(/_shikijs_core\w*\./g, '')
+      .replace(RE_SHIKIJS_CORE, '')
   },
 })
 
@@ -101,8 +110,7 @@ export default withTwoslashInlineCache(withMermaid(defineConfig({
         // Render custom themes with codeblocks
         name: 'shiki:inline-theme',
         preprocess(code, options) {
-          const reg = /\btheme:([\w,-]+)\b/
-          const match = options.meta?.__raw?.match(reg)
+          const match = options.meta?.__raw?.match(RE_THEME_META)
           if (!match?.[1])
             return
           const theme = match[1]
@@ -133,8 +141,7 @@ export default withTwoslashInlineCache(withMermaid(defineConfig({
       {
         name: 'shiki:inline-decorations',
         preprocess(code, options) {
-          const reg = /^\/\/ @decorations:(.*)\n/
-          code = code.replace(reg, (match, decorations) => {
+          code = code.replace(RE_DECORATIONS_META, (_match, decorations) => {
             options.decorations ||= []
             options.decorations.push(...JSON.parse(decorations))
             return ''
@@ -152,7 +159,7 @@ export default withTwoslashInlineCache(withMermaid(defineConfig({
   },
 
   cleanUrls: true,
-  vite,
+  vite: vite as any,
   themeConfig: {
     logo: '/logo.svg',
     nav: [
@@ -182,25 +189,20 @@ export default withTwoslashInlineCache(withMermaid(defineConfig({
       },
     ],
 
-    sidebar: Object.assign(
-      {},
+    sidebar: [
       {
-        '/': [
-          {
-            text: 'Guide',
-            items: GUIDES,
-          },
-          {
-            text: 'Integrations',
-            items: INTEGRATIONS,
-          },
-          {
-            text: 'References',
-            items: REFERENCES,
-          },
-        ],
+        text: 'Guide',
+        items: GUIDES,
       },
-    ),
+      {
+        text: 'Integrations',
+        items: INTEGRATIONS,
+      },
+      {
+        text: 'References',
+        items: REFERENCES,
+      },
+    ] satisfies DefaultTheme.SidebarItem[],
 
     editLink: {
       pattern: 'https://github.com/shikijs/shiki/edit/main/docs/:path',
@@ -232,14 +234,41 @@ export default withTwoslashInlineCache(withMermaid(defineConfig({
   },
 
   head: [
-    ['meta', { name: 'theme-color', content: '#ffffff' }],
-    ['link', { rel: 'icon', href: '/logo.svg', type: 'image/svg+xml' }],
-    ['meta', { name: 'author', content: 'Pine Wu, Anthony Fu' }],
-    ['meta', { property: 'og:title', content: 'Shiki' }],
-    ['meta', { property: 'og:image', content: 'https://shiki.style/og.png' }],
-    ['meta', { property: 'og:description', content: 'A beautiful yet powerful syntax highlighter' }],
-    ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
-    ['meta', { name: 'twitter:image', content: 'https://shiki.style/og.png' }],
-    ['meta', { name: 'viewport', content: 'width=device-width, initial-scale=1.0, viewport-fit=cover' }],
+    [
+      'meta',
+      { name: 'theme-color', content: '#ffffff' },
+    ],
+    [
+      'link',
+      { rel: 'icon', href: '/logo.svg', type: 'image/svg+xml' },
+    ],
+    [
+      'meta',
+      { name: 'author', content: 'Pine Wu, Anthony Fu' },
+    ],
+    [
+      'meta',
+      { property: 'og:title', content: 'Shiki' },
+    ],
+    [
+      'meta',
+      { property: 'og:image', content: 'https://shiki.style/og.png' },
+    ],
+    [
+      'meta',
+      { property: 'og:description', content: 'A beautiful yet powerful syntax highlighter' },
+    ],
+    [
+      'meta',
+      { name: 'twitter:card', content: 'summary_large_image' },
+    ],
+    [
+      'meta',
+      { name: 'twitter:image', content: 'https://shiki.style/og.png' },
+    ],
+    [
+      'meta',
+      { name: 'viewport', content: 'width=device-width, initial-scale=1.0, viewport-fit=cover' },
+    ],
   ],
 })))

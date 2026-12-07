@@ -19,7 +19,7 @@ Oh by the way, all the code blocks in this site are highlighted by Shiki, as you
 - ESM-only ([CDN Usage](/guide/install#cdn-usage), [CJS Usage](/guide/install#cjs-usage)).
 - [Bundles languages/themes composedly](/guide/bundles#fine-grained-bundle).
 - [Light/Dark themes support](/guide/dual-themes)
-- [`hast` support](/guide/transformers#codetohast)
+- [`hast` support](/guide/install#shorthands)
 - [Transformers API](/guide/transformers)
 - [Decorations API](/guide/decorations)
 - [TypeScript Twoslash integrations](/packages/twoslash)
@@ -37,7 +37,7 @@ Here is a little playground for you to try out how Shiki highlights your code. T
 
 You can inspect the bundle size in detail on [pkg-size.dev/shiki](https://pkg-size.dev/shiki).
 
-As of `v1.1.6`, measured at 22th, February 2024:
+As of `v1.1.6`, measured at 22nd, February 2024:
 
 | Bundle              | Size (minified) | Size (gzip) | Notes                                                            |
 | ------------------- | --------------: | ----------: | ---------------------------------------------------------------- |

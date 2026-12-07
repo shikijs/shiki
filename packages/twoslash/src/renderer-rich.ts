@@ -90,7 +90,7 @@ export interface RendererRichOptions {
   queryRendering?: 'popup' | 'line'
 
   /**
-   * Extensions for the genreated HAST tree.
+   * Extensions for the generated HAST tree.
    */
   hast?: {
     /**
@@ -192,6 +192,8 @@ function extend(extension: HastExtension | undefined, node: Element): Element {
   }
 }
 
+const RE_WHITESPACE_CHAR = /\s/g
+
 function renderMarkdownPassThrough(markdown: string): ElementContent[] {
   return [
     {
@@ -249,7 +251,9 @@ export function rendererRich(options: RendererRichOptions = {}): TwoslashRendere
           meta: {},
           transformers: [],
           lang,
-          structure: content.trim().includes('\n') ? 'classic' : 'inline',
+          structure: content.trim().includes('\n')
+            ? 'classic'
+            : 'inline',
         },
       ).children as ElementContent[],
     }
@@ -410,7 +414,7 @@ export function rendererRich(options: RendererRichOptions = {}): TwoslashRendere
           type: 'element',
           tagName: 'span',
           properties: {
-            class: 'twoslash-hover twoslash-query-presisted',
+            class: 'twoslash-hover twoslash-query-persisted',
           },
           children: hast?.queryCompose
             ? hast?.queryCompose({ popup, token: node })
@@ -434,14 +438,16 @@ export function rendererRich(options: RendererRichOptions = {}): TwoslashRendere
             properties: {},
             children: [
               ...completionIcons
-                ? [<Element>{
-                  type: 'element',
-                  tagName: 'span',
-                  properties: { class: `twoslash-completions-icon completions-${kind.replace(/\s/g, '-')}` },
-                  children: [
-                    completionIcons[kind] || completionIcons.property,
-                  ].filter(Boolean),
-                }]
+                ? [
+<Element>{
+  type: 'element',
+  tagName: 'span',
+  properties: { class: `twoslash-completions-icon completions-${kind.replace(RE_WHITESPACE_CHAR, '-')}` },
+  children: [
+    completionIcons[kind] || completionIcons.property,
+  ].filter(Boolean),
+},
+                  ]
                 : [],
               {
                 type: 'element',
@@ -542,7 +548,10 @@ export function rendererRich(options: RendererRichOptions = {}): TwoslashRendere
               type: 'element',
               tagName: 'span',
               properties: {
-                class: [`twoslash-error`, getErrorLevelClass(error)].filter(Boolean).join(' '),
+                class: [
+                  `twoslash-error`,
+                  getErrorLevelClass(error),
+                ].filter(Boolean).join(' '),
               },
               children,
             },
@@ -603,8 +612,12 @@ export function rendererRich(options: RendererRichOptions = {}): TwoslashRendere
         return []
 
       const themedContent = highlightPopupContent.call(this, query)
-      const targetNode = node?.type === 'element' ? node.children[0] : undefined
-      const targetText = targetNode?.type === 'text' ? targetNode.value : ''
+      const targetNode = node?.type === 'element'
+        ? node.children[0]
+        : undefined
+      const targetText = targetNode?.type === 'text'
+        ? targetNode.value
+        : ''
       const offset = Math.max(0, (query.character || 0) + Math.floor(targetText.length / 2) - 2)
 
       return [
@@ -615,7 +628,10 @@ export function rendererRich(options: RendererRichOptions = {}): TwoslashRendere
             class: ['twoslash-meta-line twoslash-query-line', classExtra].filter(Boolean).join(' '),
           },
           children: [
-            { type: 'text', value: ' '.repeat(offset) },
+            {
+              type: 'text',
+              value: ' '.repeat(offset),
+            },
             {
               type: 'element',
               tagName: 'span',
@@ -645,7 +661,11 @@ export function rendererRich(options: RendererRichOptions = {}): TwoslashRendere
           type: 'element',
           tagName: 'div',
           properties: {
-            class: ['twoslash-meta-line twoslash-error-line', getErrorLevelClass(error), classExtra].filter(Boolean).join(' '),
+            class: [
+              'twoslash-meta-line twoslash-error-line',
+              getErrorLevelClass(error),
+              classExtra,
+            ].filter(Boolean).join(' '),
           },
           children: [
             {
@@ -667,14 +687,16 @@ export function rendererRich(options: RendererRichOptions = {}): TwoslashRendere
           },
           children: [
             ...customTagIcons
-              ? [<Element>{
-                type: 'element',
-                tagName: 'span',
-                properties: { class: `twoslash-tag-icon tag-${tag.name}-icon` },
-                children: [
-                  customTagIcons[tag.name],
-                ].filter(Boolean),
-              }]
+              ? [
+<Element>{
+  type: 'element',
+  tagName: 'span',
+  properties: { class: `twoslash-tag-icon tag-${tag.name}-icon` },
+  children: [
+    customTagIcons[tag.name],
+  ].filter(Boolean),
+},
+                ]
               : [],
             {
               type: 'text',
@@ -703,7 +725,10 @@ export function rendererRich(options: RendererRichOptions = {}): TwoslashRendere
   }
 }
 
-const regexType = /^[A-Z]\w*(<[^>]*>)?:/
+const RE_LEADING_MODIFIER = /^\(([\w-]+)\)\s+/gm
+const RE_IMPORT_STATEMENT = /\nimport .*$/
+const RE_INTERFACE_NAMESPACE = /^(interface|namespace) \w+$/gm
+const regexType = /^[A-Z]\w*(?:<[^>]*>)?:/
 const regexFunction = /^\w*\(/
 
 /**
@@ -712,17 +737,17 @@ const regexFunction = /^\w*\(/
 export function defaultHoverInfoProcessor(type: string): string {
   let content = type
     // remove leading `(property)` or `(method)` on each line
-    .replace(/^\(([\w-]+)\)\s+/gm, '')
+    .replace(RE_LEADING_MODIFIER, '')
     // remove import statement
-    .replace(/\nimport .*$/, '')
+    .replace(RE_IMPORT_STATEMENT, '')
     // remove interface or namespace lines with only the name
-    .replace(/^(interface|namespace) \w+$/gm, '')
+    .replace(RE_INTERFACE_NAMESPACE, '')
     .trim()
 
   // Add `type` or `function` keyword if needed
-  if (content.match(regexType))
+  if (regexType.test(content))
     content = `type ${content}`
-  else if (content.match(regexFunction))
+  else if (regexFunction.test(content))
     content = `function ${content}`
 
   return content
