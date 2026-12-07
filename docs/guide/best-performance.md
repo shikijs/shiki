@@ -86,9 +86,9 @@ Check the [RegExp Engines](/guide/regex-engines) guide for more details.
 
 ## Long Lines
 
-Some grammars get much slower as a line gets longer. For example, with the TypeScript grammar, a line with a 4,000-character string takes about a second to tokenize, and a line with a 20,000-character string takes about 25 seconds. To stop this from blocking your program, Shiki gives up on a line after 500ms (the `tokenizeTimeLimit` option), and returns the rest of that line with no color. This happens without an error or a warning.
+Some grammars get much slower on very long lines, such as minified code or large literals. To prevent a single line from blocking highlighting, Shiki stops tokenizing a line after 500ms (the `tokenizeTimeLimit` option). No error or warning is raised, and the remainder of that line is left without further tokenization. Because the incomplete grammar state is passed to the next line, multi-line constructs (such as strings or block comments) on the timed-out line can also affect following lines.
 
-The limit is wall-clock time. If you highlight on a busy machine (for example during a parallel build, or while rendering video), lines that are usually fast can reach it, and parts of your code show up without colors. If that happens, increase the limit:
+The limit is wall-clock time. If you highlight on a busy machine (for example during a parallel build), lines that are normally fast can reach it and lose highlighting. If that happens, increase the limit:
 
 ```ts
 const html = await codeToHtml(code, {
@@ -98,13 +98,13 @@ const html = await codeToHtml(code, {
 })
 ```
 
-If your input can contain very long lines, such as minified code, also set `tokenizeMaxLineLength` so that those lines are skipped instead of being tokenized:
+If your input can contain very long lines, such as minified code, also set `tokenizeMaxLineLength` so those lines are skipped instead of tokenized:
 
 ```ts
 const html = await codeToHtml(code, {
   lang: 'js',
   theme: 'nord',
-  tokenizeMaxLineLength: 1000, // longer lines are shown with no color
+  tokenizeMaxLineLength: 1000, // longer lines are returned as a single uncolored token
 })
 ```
 

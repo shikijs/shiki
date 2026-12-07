@@ -203,12 +203,13 @@ export interface TokenizeWithThemeOptions {
   /**
    * Time limit in milliseconds for tokenizing a single line.
    *
-   * When the limit is reached, the rest of that line is returned as a single token with no color.
-   * No error or warning is raised, and the following lines are not affected.
-   * The time is wall-clock time, so a busy machine can reach the limit on lines that are fast otherwise.
+   * When the limit is reached, tokenization stops early for that line without raising an error or
+   * warning, and the remainder of the line is not further tokenized. Because the incomplete grammar
+   * rule stack is carried forward, multi-line constructs on the timed-out line can affect later lines.
+   * The limit is wall-clock time, so a busy machine can reach it on lines that are normally fast.
    *
    * Set to `0` to disable the limit. Some grammars get much slower as a line gets longer,
-   * so with no limit a very long line (for example minified code) can take seconds.
+   * so without a limit a very long line (for example minified code) can take seconds.
    *
    * @default 500 (0.5s)
    */
