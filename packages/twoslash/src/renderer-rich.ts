@@ -179,32 +179,42 @@ export interface HastExtension {
 
 const objectIds = new WeakMap<object, string>()
 let nextObjectId = 0
+const MAX_HIGHLIGHTED_TYPES_CACHE = 4096
 
 /**
  * Key covering every input of a popup's `codeToHast` call.
  *
  * Plain data (primitives, arrays, plain objects) is compared by value at any depth, so code
  * blocks building equal `themes` or `colorReplacements` literals share results. Functions and
- * other objects (grammar states, ...) are compared by identity.
+ * other objects (grammar states, ...) are compared by identity. Returns `undefined` if options
+ * cannot be serialized (for example, circular references or BigInt values).
  */
-function highlightCacheKey(content: string, options: CodeToHastOptions): string {
-  return JSON.stringify([content, options], function (name: string) {
-    // The raw value, before any `toJSON`, so a non-plain object is never compared by what it serializes to
-    const value: unknown = this[name]
-    // Kept apart from a missing option, which `codeToHast` can tell apart (`'themes' in options`)
-    if (value === undefined)
-      return '\0undefined'
-    if (typeof value !== 'function' && (typeof value !== 'object' || value === null
-      || Array.isArray(value) || Object.getPrototypeOf(value) === Object.prototype)) {
-      return value
-    }
-    let id = objectIds.get(value)
-    if (id === undefined) {
-      id = `\0object:${nextObjectId++}`
-      objectIds.set(value, id)
-    }
-    return id
-  })
+function highlightCacheKey(content: string, options: CodeToHastOptions): string | undefined {
+  try {
+    return JSON.stringify([content, options], function (name: string) {
+      // The raw value, before any `toJSON`, so a non-plain object is never compared by what it serializes to
+      const value: unknown = this[name]
+      // Kept apart from a missing option, which `codeToHast` can tell apart (`'themes' in options`)
+      if (value === undefined)
+        return '\0undefined'
+      if (typeof value !== 'function') {
+        if (typeof value !== 'object' || value === null || Array.isArray(value))
+          return value
+        const proto = Object.getPrototypeOf(value)
+        if (proto === Object.prototype || proto === null)
+          return value
+      }
+      let id = objectIds.get(value)
+      if (id === undefined) {
+        id = `\0object:${nextObjectId++}`
+        objectIds.set(value, id)
+      }
+      return id
+    })
+  }
+  catch {
+    return undefined
+  }
 }
 
 function extend(extension: HastExtension | undefined, node: Element): Element {
@@ -290,10 +300,19 @@ export function rendererRich(options: RendererRichOptions = {}): TwoslashRendere
         : 'inline',
     }
     const key = highlightCacheKey(content, typeOptions)
-    let highlighted = highlightedTypes.get(key)
+    let highlighted = key !== undefined
+      ? highlightedTypes.get(key)
+      : undefined
     if (!highlighted) {
       highlighted = this.codeToHast(content, typeOptions).children as ElementContent[]
-      highlightedTypes.set(key, highlighted)
+      if (key !== undefined) {
+        if (highlightedTypes.size >= MAX_HIGHLIGHTED_TYPES_CACHE) {
+          const oldestKey = highlightedTypes.keys().next().value
+          if (oldestKey !== undefined)
+            highlightedTypes.delete(oldestKey)
+        }
+        highlightedTypes.set(key, highlighted)
+      }
     }
 
     const typeCode: Element = {
