@@ -100,6 +100,7 @@ You can manually load all the languages you expect to use:
 
 ```ts
 import { createHighlighterCore } from 'shiki/core'
+import { createOnigurumaEngine } from 'shiki/engine/oniguruma'
 
 const highlighter = await createHighlighterCore({
   themes: [import('@shikijs/themes/nord')],
@@ -116,10 +117,19 @@ const highlighter = await createHighlighterCore({
 
 #### Option 2: Dynamically Load Based on Content
 
-Use the `guessEmbeddedLanguages` utility to detect and load embedded languages dynamically:
+Use `guessEmbeddedLanguages` to detect embedded languages and load them from your fine-grained language map:
 
 ````ts
 import { createHighlighterCore, guessEmbeddedLanguages } from 'shiki/core'
+import { createOnigurumaEngine } from 'shiki/engine/oniguruma'
+
+const langLoaders: Record<string, () => Promise<any>> = {
+  js: () => import('@shikijs/langs/javascript'),
+  javascript: () => import('@shikijs/langs/javascript'),
+  ts: () => import('@shikijs/langs/typescript'),
+  typescript: () => import('@shikijs/langs/typescript'),
+  python: () => import('@shikijs/langs/python'),
+}
 
 const highlighter = await createHighlighterCore({
   themes: [import('@shikijs/themes/nord')],
@@ -127,71 +137,62 @@ const highlighter = await createHighlighterCore({
   engine: createOnigurumaEngine(import('shiki/wasm')),
 })
 
-// Get your markdown content
 const markdownCode = '```js\nconsole.log("hello")\n```'
 
-// Detect embedded languages
-const embeddedLangs = guessEmbeddedLanguages(markdownCode, 'markdown', highlighter)
+// Omit `highlighter` when using `createHighlighterCore` (it has no bundled language registry)
+const embeddedLangs = guessEmbeddedLanguages(markdownCode, 'markdown')
 
-// Load them dynamically
 await Promise.all(
-  embeddedLangs.map(lang =>
-    highlighter.loadLanguage(import(`@shikijs/langs/${lang}`)),
-  ),
+  embeddedLangs
+    .map(lang => langLoaders[lang])
+    .filter(Boolean)
+    .map(loader => highlighter.loadLanguage(loader())),
 )
 
-// Now highlight with all required languages loaded
 const html = highlighter.codeToHtml(markdownCode, {
   lang: 'markdown',
   theme: 'nord',
 })
 ````
 
-#### Option 3: Create Custom Shorthands with Auto-Loading ⭐ **RECOMMENDED**
+#### Option 3: Create Custom Shorthands with Auto-Loading
 
-For the best user experience similar to the bundle presets, create custom shorthands with automatic embedded language detection:
+For automatic embedded language detection similar to the bundle presets, combine `createBundledHighlighter` with `createSingletonShorthands` (see also [Create Shorthands with Fine-Grained Bundles](/guide/shorthands#create-shorthands-with-fine-grained-bundles)):
 
 ```ts
 import {
-  createdBundledHighlighter,
+  createBundledHighlighter,
   createSingletonShorthands,
   guessEmbeddedLanguages,
 } from 'shiki/core'
 import { createOnigurumaEngine } from 'shiki/engine/oniguruma'
 
-// Define your bundled languages
 const bundledLanguages = {
   javascript: () => import('@shikijs/langs/javascript'),
   typescript: () => import('@shikijs/langs/typescript'),
   python: () => import('@shikijs/langs/python'),
   markdown: () => import('@shikijs/langs/markdown'),
-  // ... add more languages as needed
 }
 
 const bundledThemes = {
   nord: () => import('@shikijs/themes/nord'),
-  // ... add more themes as needed
 }
 
-// Create a custom highlighter factory
-const createHighlighter = createdBundledHighlighter({
+const createHighlighter = createBundledHighlighter({
   langs: bundledLanguages,
   themes: bundledThemes,
   engine: () => createOnigurumaEngine(import('shiki/wasm')),
 })
 
-// Create shorthands with auto-loading embedded languages
 export const { codeToHtml, codeToHast, getSingletonHighlighter }
   = createSingletonShorthands(createHighlighter, {
     guessEmbeddedLanguages,
   })
 
-// Now you can use it like the bundle presets
 const html = await codeToHtml(markdownCode, {
   lang: 'markdown',
   theme: 'nord',
 })
-// Embedded languages in the markdown will be automatically detected and loaded!
 ```
 
 ::: tip
