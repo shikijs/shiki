@@ -87,3 +87,119 @@ const code = highlighter.codeToHtml('const a = 1', {
 ::: info
 [Shorthands](/guide/install#shorthands) are only available in bundle presets. For a fine-grained bundle, you can create your own shorthands using [`createSingletonShorthands`](https://github.com/shikijs/shiki/blob/main/packages/core/src/constructors/bundle-factory.ts#L203) or port it yourself.
 :::
+
+### Handling Embedded Languages
+
+Some languages like `markdown`, `vue`, `svelte`, `mdx`, etc. contain embedded languages (e.g., code blocks in markdown can contain JavaScript, Python, HTML, etc.). When using fine-grained bundles, **these embedded languages are not loaded automatically** to keep the bundle size small and give you full control.
+
+If you want to highlight embedded languages in your code, you have several options:
+
+#### Option 1: Manually Load Embedded Languages
+
+You can manually load all the languages you expect to use:
+
+```ts
+import { createHighlighterCore } from 'shiki/core'
+import { createOnigurumaEngine } from 'shiki/engine/oniguruma'
+
+const highlighter = await createHighlighterCore({
+  themes: [import('@shikijs/themes/nord')],
+  langs: [
+    import('@shikijs/langs/markdown'),
+    import('@shikijs/langs/javascript'),
+    import('@shikijs/langs/typescript'),
+    import('@shikijs/langs/python'),
+    // ...add other languages you need
+  ],
+  engine: createOnigurumaEngine(import('shiki/wasm')),
+})
+```
+
+#### Option 2: Dynamically Load Based on Content
+
+Use `guessEmbeddedLanguages` to detect embedded languages and load them from your fine-grained language map:
+
+````ts
+import { createHighlighterCore, guessEmbeddedLanguages } from 'shiki/core'
+import { createOnigurumaEngine } from 'shiki/engine/oniguruma'
+
+const langLoaders: Record<string, () => Promise<any>> = {
+  js: () => import('@shikijs/langs/javascript'),
+  javascript: () => import('@shikijs/langs/javascript'),
+  ts: () => import('@shikijs/langs/typescript'),
+  typescript: () => import('@shikijs/langs/typescript'),
+  python: () => import('@shikijs/langs/python'),
+}
+
+const highlighter = await createHighlighterCore({
+  themes: [import('@shikijs/themes/nord')],
+  langs: [import('@shikijs/langs/markdown')],
+  engine: createOnigurumaEngine(import('shiki/wasm')),
+})
+
+const markdownCode = '```js\nconsole.log("hello")\n```'
+
+// Omit `highlighter` when using `createHighlighterCore` (it has no bundled language registry)
+const embeddedLangs = guessEmbeddedLanguages(markdownCode, 'markdown')
+
+await Promise.all(
+  embeddedLangs
+    .map(lang => langLoaders[lang])
+    .filter(Boolean)
+    .map(loader => highlighter.loadLanguage(loader())),
+)
+
+const html = highlighter.codeToHtml(markdownCode, {
+  lang: 'markdown',
+  theme: 'nord',
+})
+````
+
+#### Option 3: Create Custom Shorthands with Auto-Loading
+
+For automatic embedded language detection similar to the bundle presets, combine `createBundledHighlighter` with `createSingletonShorthands` (see also [Create Shorthands with Fine-Grained Bundles](/guide/shorthands#create-shorthands-with-fine-grained-bundles)):
+
+```ts
+import {
+  createBundledHighlighter,
+  createSingletonShorthands,
+  guessEmbeddedLanguages,
+} from 'shiki/core'
+import { createOnigurumaEngine } from 'shiki/engine/oniguruma'
+
+const bundledLanguages = {
+  javascript: () => import('@shikijs/langs/javascript'),
+  typescript: () => import('@shikijs/langs/typescript'),
+  python: () => import('@shikijs/langs/python'),
+  markdown: () => import('@shikijs/langs/markdown'),
+}
+
+const bundledThemes = {
+  nord: () => import('@shikijs/themes/nord'),
+}
+
+const createHighlighter = createBundledHighlighter({
+  langs: bundledLanguages,
+  themes: bundledThemes,
+  engine: () => createOnigurumaEngine(import('shiki/wasm')),
+})
+
+export const { codeToHtml, codeToHast, getSingletonHighlighter }
+  = createSingletonShorthands(createHighlighter, {
+    guessEmbeddedLanguages,
+  })
+
+const html = await codeToHtml(markdownCode, {
+  lang: 'markdown',
+  theme: 'nord',
+})
+```
+
+::: tip
+The `guessEmbeddedLanguages` function detects languages from:
+
+- Markdown fenced code blocks: ` ```lang ` or `~~~lang`
+- HTML/Vue language attributes: `lang="javascript"`
+- LaTeX environments: `\begin{language}`
+
+:::
