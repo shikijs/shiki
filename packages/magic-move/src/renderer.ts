@@ -317,14 +317,11 @@ export class MagicMoveRenderer {
     anchorRect = this.anchor.getBoundingClientRect()
     // Read all destination rectangles before writing any styles, so the
     // browser performs a single layout instead of one per token
-    const newRects = new Map(move.map(el => [
-      el,
-      el.getBoundingClientRect(),
-    ]))
+    const newRects = move.map(el => el.getBoundingClientRect())
     // Set the position of the move elements to the old position
     // Set the transition duration to 0ms to make it immediate
     move.forEach((el, idx) => {
-      const newRect = newRects.get(el)!
+      const newRect = newRects[idx]
       const newPos = { x: newRect.x - anchorRect.x, y: newRect.y - anchorRect.y }
       const oldPos = position.get(el)!
       el.style.transitionDuration = el.style.transitionDelay = '0ms'
@@ -405,14 +402,17 @@ export class MagicMoveRenderer {
       const effect = animation.effect
       // Narrowing to KeyframeEffect is required by vue-tsc to access .target.
       // This is safe because all CSS transitions/animations are KeyframeEffects.
-      if (!(effect instanceof KeyframeEffect))
+      if (typeof KeyframeEffect === 'undefined' || !(effect instanceof KeyframeEffect))
         continue
       const target = effect.target
       if (!target)
         continue
-      const animations = animationsByElement.get(target) ?? []
+      let animations = animationsByElement.get(target)
+      if (!animations) {
+        animations = []
+        animationsByElement.set(target, animations)
+      }
       animations.push(animation)
-      animationsByElement.set(target, animations)
     }
     const actualPromises = promises.map(promise => promise(animationsByElement))
 
