@@ -138,3 +138,23 @@ const highlighted = await codeToANSI(source, 'typescript', 'nord', {
   colorLevel: ansis.level,
 })
 ```
+
+### `codeToANSIFromHighlighter`
+
+`codeToANSI` uses Shiki's singleton highlighter. To use your own highlighter instance (for example one created with `createHighlighterCore` and fine-grained bundles), use the synchronous `codeToANSIFromHighlighter` instead. The language and theme must already be loaded in the highlighter.
+
+```ts
+import { codeToANSIFromHighlighter } from '@shikijs/cli'
+import { createHighlighter } from 'shiki'
+
+const highlighter = await createHighlighter({
+  langs: ['typescript'],
+  themes: ['nord'],
+})
+
+const highlighted = codeToANSIFromHighlighter(highlighter, source, 'typescript', 'nord')
+
+console.log(highlighted)
+```
+
+It accepts the same optional `options?: CodeToANSIOptions` as the last parameter.
