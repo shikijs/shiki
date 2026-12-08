@@ -608,6 +608,15 @@ const html = await codeToHtml(code, {
 Options:
 
 - `removeEmptyLines`: Remove lines that become empty after removing comments. Default `true`.
+- `filter`: A `RegExp` or predicate `(comment: string, tokens: ThemedToken[]) => boolean` to select which comments to remove. Return `true` to remove a comment or `false` to keep it.
+
+For example, to only remove `prettier-ignore` comments:
+
+```ts
+transformerRemoveComments({
+  filter: comment => comment.includes('prettier-ignore'),
+})
+```
 
 For example:
 
