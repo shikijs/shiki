@@ -4,6 +4,8 @@ import type { MatchAlgorithm } from './notation-transformer'
 const RE_SPLIT_COMMENT = /(\s+\/\/)/
 const RE_V1_END_COMMENT_PREFIX = /(?:\/\/|["'#]|;{1,2}|%{1,2}|--)(\s*)$/
 const RE_V3_END_COMMENT_PREFIX = /(?:\/\/|#|;{1,2}|%{1,2}|--)(\s*)$/
+// `{` alone, or following a tag end as in ` /> {`; not a block or object brace
+const RE_JSX_OPEN_BRACE = /(?:^|\/?>)\s*\{\s*$/
 const RE_LINE_COMMENT_PREFIX = /^(?:\/\/|["'#]|;{1,2}|%{1,2}|--)$/
 
 export type ParsedComments = {
@@ -139,7 +141,7 @@ export function parseComments(
         continue
 
       if (jsx && !isLast && i !== 0) {
-        const isJsxStyle = isValue(elements[i - 1], '{') && isValue(elements[i + 1], '}')
+        const isJsxStyle = isValue(elements[i - 1], RE_JSX_OPEN_BRACE) && isValue(elements[i + 1], '}')
         out.push({
           info: match,
           line,
@@ -165,14 +167,16 @@ export function parseComments(
   return out
 }
 
-function isValue(element: ElementContent, value: string): boolean {
+function isValue(element: ElementContent, value: string | RegExp): boolean {
   if (element.type !== 'element')
     return false
   const text = element.children[0]
   if (text.type !== 'text')
     return false
 
-  return text.value.trim() === value
+  return typeof value === 'string'
+    ? text.value.trim() === value
+    : value.test(text.value)
 }
 
 /**
