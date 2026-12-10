@@ -76,6 +76,19 @@ const editor = monaco.editor.create(document.getElementById('container'), {
 // ...As you use the editor normally
 ```
 
+::: warning JSON with the full `monaco-editor` package
+The full `monaco-editor` package (unlike `monaco-editor-core`) ships a JSON language service that registers its own tokenizer the first time a JSON model is opened, replacing Shiki's. Keys and values then end up with the same color. Turn off only its tokenizer before creating the editor:
+
+```ts
+monaco.json.jsonDefaults.setModeConfiguration({
+  ...monaco.json.jsonDefaults.modeConfiguration,
+  tokens: false,
+})
+```
+
+`setModeConfiguration` replaces the whole configuration, so spread the current one to keep completions, hovers and formatting. On `monaco-editor` older than 0.55, use `monaco.languages.json.jsonDefaults` instead.
+:::
+
 ## modern-monaco
 
 <Badges name="modern-monaco" />
