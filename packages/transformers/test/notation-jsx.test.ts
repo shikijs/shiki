@@ -2,10 +2,10 @@ import { codeToHtml } from 'shiki'
 import { describe, expect, it } from 'vitest'
 import { transformerNotationHighlight } from '../src'
 
-function render(code: string, matchAlgorithm?: 'v1' | 'v3'): Promise<string> {
+function render(code: string, matchAlgorithm?: 'v1' | 'v3', theme = 'github-dark'): Promise<string> {
   return codeToHtml(code, {
     lang: 'tsx',
-    theme: 'github-dark',
+    theme,
     transformers: [
       transformerNotationHighlight({ matchAlgorithm }),
     ],
@@ -31,6 +31,17 @@ describe('jsx comment notations', () => {
       ])
     })
   }
+
+  it('removes a brace that has a token of its own', async () => {
+    // one-dark-pro colors the brace apart from the tag, so `{` is its own token
+    const html = await render(sameLine, undefined, 'one-dark-pro')
+    expect(getLines(html)).toEqual([
+      '|<div>',
+      'highlighted|  <div /> ',
+      '|</div>',
+    ])
+    expect(html).not.toMatch(/<span[^>]*><\/span>/)
+  })
 
   it('highlights the next line from an own-line comment (v3)', async () => {
     const code = `<div>\n  {/* [!code highlight] */}\n  <div />\n</div>`
