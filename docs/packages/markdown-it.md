@@ -47,6 +47,23 @@ md.use(await Shiki({
 }))
 ```
 
+### Languages
+
+By default, the plugin loads every bundled language when it starts. markdown-it highlights code synchronously, so a grammar can't be loaded later when a code block needs it. Loading all of them makes the setup take a few seconds.
+
+If you know which languages your Markdown uses, pass them in `langs`. Setup is then much faster. A code block in a language that isn't loaded throws an error, so set `fallbackLanguage` as well if you can't be sure of the content:
+
+```ts
+md.use(await Shiki({
+  themes: {
+    light: 'vitesse-light',
+    dark: 'vitesse-dark',
+  },
+  langs: ['js', 'ts', 'html', 'css'],
+  fallbackLanguage: 'text',
+}))
+```
+
 ## Transformers
 
 You can pass [transformers](/guide/transformers) to the plugin options to customize the highlighted code.
