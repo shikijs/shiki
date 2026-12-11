@@ -5,6 +5,8 @@ import { parseComments, v1ClearEndCommentPrefix, v3ClearEndCommentPrefix } from 
 
 const RE_NOTATION = /#?\s*\[!code\b(?:\\.|[^\]])*\]/gi
 
+const RE_TRAILING_BRACE = /\s*\{\s*$/
+
 export type MatchAlgorithm = 'v1' | 'v3'
 
 export interface MatchAlgorithmOptions {
@@ -86,7 +88,14 @@ export function createCommentNotationTransformer(
           linesToRemove.push(comment.line)
         }
         else if (isEmpty && comment.isJsxStyle) {
-          comment.line.children.splice(comment.line.children.indexOf(comment.token) - 1, 3)
+          const index = comment.line.children.indexOf(comment.token)
+          // the opening brace may share a token with preceding code, e.g. ` /> {`
+          const open = comment.line.children[index - 1] as Element
+          const openText = open.children[0] as Text
+          openText.value = openText.value.replace(RE_TRAILING_BRACE, '')
+          comment.line.children.splice(index, 2)
+          if (!openText.value)
+            comment.line.children.splice(index - 1, 1)
         }
         else if (isEmpty) {
           // Handle multi-token comments
