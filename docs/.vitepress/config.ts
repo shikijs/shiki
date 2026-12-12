@@ -56,6 +56,7 @@ const INTEGRATIONS = [
   { text: 'Stream', link: '/packages/stream' },
   { text: 'Codegen', link: '/packages/codegen' },
   { text: 'CLI', link: '/packages/cli' },
+  { text: 'Community Projects', link: '/packages/community' },
 ] as const satisfies (DefaultTheme.NavItemWithLink | DefaultTheme.SidebarItem)[]
 
 const BLOGS: DefaultTheme.NavItemWithLink[] = [
