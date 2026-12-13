@@ -16,7 +16,6 @@ import { resolveLangs, resolveThemes } from '../textmate/getters-resolve'
 import { normalizeTheme } from '../textmate/normalize-theme'
 import { Registry } from '../textmate/registry'
 import { Resolver } from '../textmate/resolver'
-import { resolveLangAlias as _resolveLangAlias } from '../utils/alias'
 
 let instancesCount = 0
 
@@ -44,7 +43,17 @@ export function createShikiPrimitive(options: HighlighterCoreOptions<true>): Shi
   let _lastTheme: string | ThemeRegistrationAny
 
   function resolveLangAlias(name: string): string {
-    return _resolveLangAlias(name, options.langAlias)
+    return _registry.resolveLangAlias(name)
+  }
+
+  function setLangAlias(alias: string, lang: string): void {
+    ensureNotDisposed()
+    _registry.setLangAlias(alias, lang)
+  }
+
+  function unsetLangAlias(alias: string): void {
+    ensureNotDisposed()
+    _registry.unsetLangAlias(alias)
   }
 
   function getLanguage(name: string | LanguageRegistration): Grammar {
@@ -142,6 +151,8 @@ export function createShikiPrimitive(options: HighlighterCoreOptions<true>): Shi
     getLoadedThemes,
     getLoadedLanguages,
     resolveLangAlias,
+    setLangAlias,
+    unsetLangAlias,
     loadLanguage,
     loadLanguageSync,
     loadTheme,
