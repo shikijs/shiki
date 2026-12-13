@@ -100,6 +100,22 @@ console.log('highlighted') // [!code hl]
 console.log('not highlighted')
 ```
 
+### `removeEmptyLines`
+
+By default (`removeEmptyLines: true`), a comment-only line containing a notation is removed once the notation is stripped. Set `removeEmptyLines: false` on any notation transformer to keep those lines as empty `<span class="line">` elements and apply the notation to the empty line itself (for example, to mark an added blank line in a diff). When `removeEmptyLines` is `false`, the kept empty line also counts as the first line of multi-line ranges such as `// [!code highlight:2]`:
+
+```ts
+const html = await codeToHtml(code, {
+  lang: 'ts',
+  theme: 'nord',
+  transformers: [
+    transformerNotationDiff({
+      removeEmptyLines: false,
+    }),
+  ],
+})
+```
+
 ## Transformers
 
 ### `transformerNotationDiff`

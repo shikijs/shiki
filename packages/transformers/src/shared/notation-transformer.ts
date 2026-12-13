@@ -17,6 +17,16 @@ export interface MatchAlgorithmOptions {
   matchAlgorithm?: MatchAlgorithm
 }
 
+export interface NotationTransformerOptions extends MatchAlgorithmOptions {
+  /**
+   * Remove lines that become empty after removing comment notations.
+   * When set to `false`, standalone comment-only notation lines are kept as empty lines and receive the notation themselves (counting as the first line in multi-line ranges).
+   *
+   * @default true
+   */
+  removeEmptyLines?: boolean
+}
+
 export function createCommentNotationTransformer(
   name: string,
   regex: RegExp,
@@ -29,6 +39,7 @@ export function createCommentNotationTransformer(
     index: number,
   ) => boolean,
   matchAlgorithm: MatchAlgorithm | undefined,
+  removeEmptyLines = true,
 ): ShikiTransformer {
   matchAlgorithm ??= 'v3'
 
@@ -41,6 +52,7 @@ export function createCommentNotationTransformer(
       code.data ??= {} as any
       const data = code.data as {
         _shiki_notation?: ParsedComments
+        _shiki_notation_keep_empty_lines?: Set<Element>
       }
 
       data._shiki_notation ??= parseComments(lines, ['jsx', 'tsx'].includes(this.options.lang), matchAlgorithm)
@@ -56,7 +68,7 @@ export function createCommentNotationTransformer(
           .replace(regex, '')
           .trim()
           .length === 0
-        if (comment.isLineCommentOnly && isStandaloneNotation && matchAlgorithm !== 'v1')
+        if (removeEmptyLines && comment.isLineCommentOnly && isStandaloneNotation && matchAlgorithm !== 'v1')
           lineIdx++
 
         let replaced = false
@@ -72,6 +84,11 @@ export function createCommentNotationTransformer(
         if (!replaced)
           continue
 
+        if (!removeEmptyLines) {
+          data._shiki_notation_keep_empty_lines ??= new Set()
+          data._shiki_notation_keep_empty_lines.add(comment.line)
+        }
+
         if (matchAlgorithm === 'v1')
           comment.info[1] = v1ClearEndCommentPrefix(comment.info[1])
         else if (matchAlgorithm === 'v3')
@@ -82,7 +99,8 @@ export function createCommentNotationTransformer(
         if (isEmpty)
           comment.info[1] = ''
 
-        if (isEmpty && comment.isLineCommentOnly) {
+        const shouldRemoveEmptyLine = removeEmptyLines && !data._shiki_notation_keep_empty_lines?.has(comment.line)
+        if (isEmpty && comment.isLineCommentOnly && shouldRemoveEmptyLine) {
           linesToRemove.push(comment.line)
         }
         else if (isEmpty && comment.isJsxStyle) {
