@@ -1,12 +1,12 @@
 import type { ShikiTransformer } from '@shikijs/types'
-import type { MatchAlgorithmOptions } from '../shared/notation-transformer'
+import type { NotationTransformerOptions } from '../shared/notation-transformer'
 import { highlightWordInLine } from '../shared/highlight-word'
 import { createCommentNotationTransformer } from '../shared/notation-transformer'
 
 const RE_CODE_WORD = /\s*\[!code word:((?:\\.|[^:\]])+)(:\d+)?\]/
 const RE_UNESCAPE = /\\(.)/g
 
-export interface TransformerNotationWordHighlightOptions extends MatchAlgorithmOptions {
+export interface TransformerNotationWordHighlightOptions extends NotationTransformerOptions {
   /**
    * Class for highlighted words
    */
@@ -51,5 +51,6 @@ export function transformerNotationWordHighlight(
       return true
     },
     options.matchAlgorithm,
+    options.removeEmptyLines,
   )
 }
