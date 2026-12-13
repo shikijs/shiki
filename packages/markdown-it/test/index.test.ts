@@ -80,3 +80,28 @@ it('lang-alias', async () => {
 
   await expect(result).toMatchFileSnapshot('./fixtures/lang-alias.out.html')
 })
+
+it('keeps attributes of the fence token', { timeout: 10_000 }, async () => {
+  // https://github.com/shikijs/shiki/issues/852
+  const md = MarkdownIt()
+  // sets attributes on fences the way markdown-it-attrs does
+  md.core.ruler.push('test-fence-attrs', (state) => {
+    for (const token of state.tokens) {
+      if (token.type === 'fence') {
+        token.attrJoin('class', 'style-me')
+        token.attrSet('data-filename', 'markdownit.js')
+      }
+    }
+  })
+  using shiki = await createHighlighter({
+    langs: ['js'],
+    themes: ['vitesse-light'],
+  })
+  md.use(fromHighlighter(shiki, {
+    theme: 'vitesse-light',
+  }))
+
+  const result = md.render('```js\nconst a = 1\n```\n')
+
+  expect(result).toContain('<code class="style-me language-js" data-filename="markdownit.js">')
+})
