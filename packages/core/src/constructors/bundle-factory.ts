@@ -60,9 +60,12 @@ export function createBundledHighlighter<BundledLangs extends string, BundledThe
   async function createHighlighter(
     options: BundledHighlighterOptions<BundledLangs, BundledThemes>,
   ): Promise<HighlighterGeneric<BundledLangs, BundledThemes>> {
-    function resolveLang(lang: LanguageInput | BundledLangs | SpecialLanguage): LanguageInput {
+    function resolveLang(
+      lang: LanguageInput | BundledLangs | SpecialLanguage,
+      aliasResolver: (name: string) => string = name => options.langAlias?.[name] || name,
+    ): LanguageInput {
       if (typeof lang === 'string') {
-        lang = (options.langAlias?.[lang] || lang) as LanguageInput | BundledLangs | SpecialLanguage
+        lang = aliasResolver(lang) as LanguageInput | BundledLangs | SpecialLanguage
         if (isSpecialLang(lang))
           return []
         const bundle = bundledLanguages[lang as BundledLangs]
@@ -100,7 +103,7 @@ export function createBundledHighlighter<BundledLangs extends string, BundledThe
     return {
       ...core,
       loadLanguage(...langs) {
-        return core.loadLanguage(...langs.map(resolveLang))
+        return core.loadLanguage(...langs.map(lang => resolveLang(lang, core.resolveLangAlias)))
       },
       loadTheme(...themes) {
         return core.loadTheme(...themes.map(resolveTheme))

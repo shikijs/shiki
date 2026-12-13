@@ -65,6 +65,14 @@ export interface ShikiPrimitive<BundledLangKeys extends string = never, BundledT
    */
   resolveLangAlias: (lang: string) => string
   /**
+   * Register a language alias
+   */
+  setLangAlias: (alias: string, lang: string) => void
+  /**
+   * Unregister a language alias
+   */
+  unsetLangAlias: (alias: string) => void
+  /**
    * Get the names of loaded languages
    *
    * Special-handled languages like `text`, `plain` and `ansi` are not included.

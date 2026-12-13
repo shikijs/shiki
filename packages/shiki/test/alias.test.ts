@@ -1,6 +1,6 @@
 import { createJavaScriptRegexEngine } from '@shikijs/engine-javascript'
 import { createHighlighter } from 'shiki'
-import { it } from 'vitest'
+import { expect, it } from 'vitest'
 
 it('langAlias', async () => {
   using highlighter = await createHighlighter({
@@ -13,4 +13,44 @@ it('langAlias', async () => {
   })
 
   await highlighter.loadLanguage('mylang' as any)
+})
+
+it('setLangAlias and unsetLangAlias', async () => {
+  const initialAlias = { existing: 'javascript' }
+  using highlighter = await createHighlighter({
+    langs: [],
+    langAlias: initialAlias,
+    themes: ['nord'],
+    engine: createJavaScriptRegexEngine(),
+  })
+
+  highlighter.setLangAlias('myts', 'typescript')
+  expect(highlighter.resolveLangAlias('myts')).toBe('typescript')
+  expect(highlighter.getLoadedLanguages()).toContain('myts')
+  // Does not mutate caller's initial langAlias object
+  expect('myts' in initialAlias).toBe(false)
+
+  await highlighter.loadLanguage('myts' as any)
+  const htmlFromAlias = highlighter.codeToHtml('const x: number = 1', {
+    lang: 'myts' as any,
+    theme: 'nord',
+  })
+  const htmlFromCanonical = highlighter.codeToHtml('const x: number = 1', {
+    lang: 'typescript',
+    theme: 'nord',
+  })
+  expect(htmlFromAlias).toBe(htmlFromCanonical)
+
+  // Chained alias
+  highlighter.setLangAlias('myts2', 'myts')
+  expect(highlighter.resolveLangAlias('myts2')).toBe('typescript')
+
+  highlighter.unsetLangAlias('myts2')
+  expect(highlighter.resolveLangAlias('myts2')).toBe('myts2')
+  expect(highlighter.getLoadedLanguages()).not.toContain('myts2')
+
+  highlighter.unsetLangAlias('myts')
+  expect(highlighter.resolveLangAlias('myts')).toBe('myts')
+  expect(highlighter.getLoadedLanguages()).not.toContain('myts')
+  expect(() => highlighter.getLanguage('myts')).toThrow(/not found/)
 })
