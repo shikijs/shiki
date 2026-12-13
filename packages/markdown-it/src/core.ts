@@ -5,6 +5,7 @@ import type {
   ShikiTransformer,
 } from 'shiki'
 import type { MarkdownItShikiSetupOptions } from './common'
+import { blockClassTransformer, trackFenceToken } from './common'
 
 export type { MarkdownItShikiExtraOptions, MarkdownItShikiSetupOptions } from './common'
 
@@ -20,6 +21,9 @@ export function setupMarkdownIt(
     fallbackLanguage,
   } = options
   const langs = highlighter.getLoadedLanguages()
+
+  const getFenceToken = trackFenceToken(markdownit)
+
   markdownit.options.highlight = (code, lang = 'text', attrs) => {
     if (lang === '') {
       lang = defaultLanguage as string
@@ -40,12 +44,7 @@ export function setupMarkdownIt(
 
     const builtInTransformer: ShikiTransformer[] = []
 
-    builtInTransformer.push({
-      name: '@shikijs/markdown-it:block-class',
-      code(node) {
-        node.properties.class = `language-${lang}`
-      },
-    })
+    builtInTransformer.push(blockClassTransformer(lang, getFenceToken()))
 
     if (trimEndingNewline) {
       if (code.endsWith('\n'))
