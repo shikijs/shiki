@@ -96,6 +96,9 @@ type T<K extends keyof U = "a" | "b"> = { [P in K]?: U[P] extends (infer R)[] ? 
   vue: [
     '<script setup lang="ts">\nimport { ref } from "vue"\nconst n = ref<number>(0)\n</script>\n\n<template>\n  <button :class="{ on: n > 0 }" @click="n++">{{ n }}</button>\n</template>\n\n<style scoped>\nbutton { color: v-bind(color); }\n</style>\n',
   ],
+  cpp: [
+    'class X {\nprivate:\n  std::vector<int> items_;\n};\n',
+  ],
 }
 
 const langs: Record<string, () => Promise<{ default: LanguageRegistration[] }>> = {
@@ -107,6 +110,7 @@ const langs: Record<string, () => Promise<{ default: LanguageRegistration[] }>> 
   shellscript: () => import('@shikijs/langs/shellscript'),
   html: () => import('@shikijs/langs/html'),
   vue: () => import('@shikijs/langs/vue'),
+  cpp: () => import('@shikijs/langs/cpp'),
 }
 
 describe('search cache', async () => {
@@ -268,5 +272,33 @@ describe('scanner search reuse', () => {
     const str = engine.createString('abc')
     expect(scanner.findNextMatchSync(str, 0, 0)).toMatchObject({ index: 1 })
     expect(scanner.findNextMatchSync(str, 2, 0)).toMatchObject({ index: 0 })
+  })
+
+  it('preserves C++ type scope on class members when prefiltering is active (#1376)', async () => {
+    const cpp = await import('@shikijs/langs/cpp').then(m => m.default)
+    const prim = createShikiPrimitive({
+      engine: createJavaScriptRegexEngine(),
+      langs: cpp,
+      themes: [],
+      warnings: false,
+    })
+    const grammar = prim.getLanguage('cpp')
+    let state
+    const vectorScopes: string[] = []
+    const sampleLines = [
+      'class X {',
+      'private:',
+      '  std::vector<int> items_;',
+      '};',
+    ]
+    for (const line of sampleLines) {
+      const { tokens, ruleStack } = grammar.tokenizeLine(line, state ?? null, 0)
+      state = ruleStack
+      for (const token of tokens) {
+        if (line.slice(token.startIndex, token.endIndex) === 'vector')
+          vectorScopes.push(token.scopes.at(-1)!)
+      }
+    }
+    expect(vectorScopes).toEqual(['entity.name.type.cpp'])
   })
 })

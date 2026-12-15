@@ -128,6 +128,32 @@ describe('getPatternPrefilter', () => {
     const pfNamed = getPatternPrefilter(/(?<word>hello)\k<word>/dgv)
     expect(pfNamed.startLiteral).toBe('hello')
 
+    // Multi-digit backreferences (\10) must consume all trailing digits cleanly
+    const pfMultiBackref = getPatternPrefilter(
+      /(?:(a)|(b)|(c)|(d)|(e)|(f)|(g)|(h)|(i))?(?=(\s+))\10(?:bar|baz\10)/dgv,
+    )
+    expect(pfMultiBackref.cnf).toEqual([
+      ['bar', 'baz'],
+    ])
+    expect(pfMultiBackref.reqMask1).toBe(0)
+
+    const backrefScanner = new JavaScriptScanner(
+      [
+        /(?:(a)|(b)|(c)|(d)|(e)|(f)|(g)|(h)|(i))?(?=(\s+))\10(?:foo|bar\10)/dgv,
+        /x/dgv,
+        /y/dgv,
+        /z/dgv,
+      ],
+      {
+        regexConstructor: p => new RegExp(p, 'dgv'),
+      },
+    )
+    expect(
+      backrefScanner.findNextMatchSync(createJavaScriptEngineString('  foo'), 0, 0),
+    ).toMatchObject({
+      index: 0,
+    })
+
     const pfDigit = getPatternPrefilter(/\d+/dgv)
     expect(pfDigit.hasAnyMask).toBe(true)
     expect(pfDigit.anyMask1).toBe(0x03FF0000)
