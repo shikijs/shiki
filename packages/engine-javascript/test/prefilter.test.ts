@@ -137,6 +137,21 @@ describe('getPatternPrefilter', () => {
     ])
     expect(pfMultiBackref.reqMask1).toBe(0)
 
+    // Octal escapes (\0, \077) consume trailing octal digits without leaking literals
+    const octalPattern = `${new TextDecoder().decode(new Uint8Array([92, 48, 55, 55]))}(?:bar|baz)`
+    const pfOctalEscape = getPatternPrefilter(
+      new RegExp(octalPattern, 'dg'),
+    )
+    expect(pfOctalEscape.cnf).toEqual([
+      ['bar', 'baz'],
+    ])
+    expect(pfOctalEscape.reqMask1).toBe(0)
+
+    const pfNullEscape = getPatternPrefilter(/\0(?:bar|baz)/dg)
+    expect(pfNullEscape.cnf).toEqual([
+      ['bar', 'baz'],
+    ])
+
     const backrefScanner = new JavaScriptScanner(
       [
         /(?:(a)|(b)|(c)|(d)|(e)|(f)|(g)|(h)|(i))?(?=(\s+))\10(?:foo|bar\10)/dgv,
