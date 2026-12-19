@@ -6,7 +6,7 @@ import type {
 } from '@shikijs/types'
 import { getLastGrammarStateFromMap, GrammarState, setLastGrammarStateToMap } from '../textmate/grammar-state'
 import { codeToTokensBase } from './code-to-tokens-base'
-import { tokenizeWithThemes } from './tokenize-themes'
+import { tokenizeWithThemesMerged } from './tokenize-themes'
 
 /**
  * Get tokens with multiple themes
@@ -22,21 +22,21 @@ export function codeToTokensWithThemes(
     .filter(i => i[1])
     .map(i => ({ color: i[0], theme: i[1]! }))
 
-  // Scan the code once for all themes when possible
-  const scanned = themes.length > 1
-    ? tokenizeWithThemes(primitive, code, themes.map(t => t.theme), options)
-    : undefined
+  // Scan the code once for all themes and emit aligned merged tokens directly when possible
+  if (themes.length > 1) {
+    const merged = tokenizeWithThemesMerged(primitive, code, themes, options)
+    if (merged) {
+      setLastGrammarStateToMap(merged.tokens, merged.state)
+      return merged.tokens
+    }
+  }
 
-  const themedTokens = themes.map((t, idx) => {
-    const tokens = scanned
-      ? scanned[idx].tokens
-      : codeToTokensBaseFn(primitive, code, {
-          ...options,
-          theme: t.theme,
-        })
-    const state = scanned
-      ? scanned[idx].state
-      : getLastGrammarStateFromMap(tokens)
+  const themedTokens = themes.map((t) => {
+    const tokens = codeToTokensBaseFn(primitive, code, {
+      ...options,
+      theme: t.theme,
+    })
+    const state = getLastGrammarStateFromMap(tokens)
     const theme = typeof t.theme === 'string'
       ? t.theme
       : t.theme.name
@@ -51,33 +51,47 @@ export function codeToTokensWithThemes(
     ...themedTokens.map(i => i.tokens),
   )
 
-  const mergedTokens: ThemedTokenWithVariants[][] = tokens[0]
-    .map((line, lineIdx) => line
-      .map((_token, tokenIdx) => {
-        const mergedToken: ThemedTokenWithVariants = {
-          content: _token.content,
-          variants: {},
-          offset: _token.offset,
-        }
+  const includeExplanation = 'includeExplanation' in options && options.includeExplanation
+  const themeCount = themes.length
+  const themeColors = themes.map(t => t.color)
+  const firstTokens = tokens[0]
+  const lineCount = firstTokens.length
+  const mergedTokens: ThemedTokenWithVariants[][] = []
 
-        if ('includeExplanation' in options && options.includeExplanation) {
-          mergedToken.explanation = _token.explanation
-        }
+  for (let lineIdx = 0; lineIdx < lineCount; lineIdx++) {
+    const line = firstTokens[lineIdx]
+    const tokLen = line.length
+    const mergedLine: ThemedTokenWithVariants[] = []
 
-        tokens.forEach((t, themeIdx) => {
-          const {
-            content: _,
-            explanation: __,
-            offset: ___,
-            ...styles
-          } = t[lineIdx][tokenIdx]
+    for (let tokenIdx = 0; tokenIdx < tokLen; tokenIdx++) {
+      const _token = line[tokenIdx]
+      const variants: Record<string, any> = {}
 
-          mergedToken.variants[themes[themeIdx].color] = styles
-        })
+      for (let themeIdx = 0; themeIdx < themeCount; themeIdx++) {
+        const {
+          content: _,
+          explanation: __,
+          offset: ___,
+          ...styles
+        } = tokens[themeIdx][lineIdx][tokenIdx]
+        variants[themeColors[themeIdx]] = styles
+      }
 
-        return mergedToken
-      }),
-    )
+      const mergedToken: ThemedTokenWithVariants = {
+        content: _token.content,
+        variants,
+        offset: _token.offset,
+      }
+
+      if (includeExplanation) {
+        mergedToken.explanation = _token.explanation
+      }
+
+      mergedLine[tokenIdx] = mergedToken
+    }
+
+    mergedTokens[lineIdx] = mergedLine
+  }
 
   const mergedGrammarState = themedTokens[0].state
     ? new GrammarState(
@@ -108,30 +122,46 @@ export function codeToTokensWithThemes(
  * - `console . log ( " hello " )` (8 tokens)
  */
 export function alignThemesTokenization(...themes: ThemedToken[][][]): ThemedToken[][][] {
-  const outThemes = themes.map<ThemedToken[][]>(() => [])
   const count = themes.length
+  const lineCount = themes[0].length
+  const outThemes: ThemedToken[][][] = []
+  for (let n = 0; n < count; n++)
+    outThemes[n] = []
+  const indexes = new Int32Array(count)
+  const current: (ThemedToken | undefined)[] = []
 
-  for (let i = 0; i < themes[0].length; i++) {
-    const lines = themes.map(t => t[i])
+  for (let i = 0; i < lineCount; i++) {
+    let hasAll = true
+    for (let n = 0; n < count; n++) {
+      const outLine: ThemedToken[] = []
+      outThemes[n][i] = outLine
+      indexes[n] = 0
+      const first = themes[n][i][0]
+      current[n] = first
+      if (!first)
+        hasAll = false
+    }
 
-    const outLines = outThemes.map<ThemedToken[]>(() => [])
-    outThemes.forEach((t, i) => t.push(outLines[i]))
-
-    const indexes = lines.map(() => 0)
-    const current = lines.map(l => l[0])
-
-    while (current.every(t => t)) {
-      const minLength = Math.min(...current.map(t => t.content.length))
+    while (hasAll) {
+      let minLength = current[0]!.content.length
+      for (let n = 1; n < count; n++) {
+        const len = current[n]!.content.length
+        if (len < minLength)
+          minLength = len
+      }
 
       for (let n = 0; n < count; n++) {
-        const token = current[n]
+        const token = current[n]!
         if (token.content.length === minLength) {
-          outLines[n].push(token)
-          indexes[n] += 1
-          current[n] = lines[n][indexes[n]]
+          outThemes[n][i].push(token)
+          const nextIdx = ++indexes[n]
+          const nextTok = themes[n][i][nextIdx]
+          current[n] = nextTok
+          if (!nextTok)
+            hasAll = false
         }
         else {
-          outLines[n].push({
+          outThemes[n][i].push({
             ...token,
             content: token.content.slice(0, minLength),
           })

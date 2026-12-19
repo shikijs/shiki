@@ -100,7 +100,7 @@ export function transformerDecorations(): ShikiTransformer {
 
       function applyLineSection(line: number, start: number, end: number, decoration: DecorationItem): void {
         const lineEl = lines[line]
-        let text = ''
+        let textLen = 0
         let startIndex = -1
         let endIndex = -1
 
@@ -112,12 +112,15 @@ export function transformerDecorations(): ShikiTransformer {
           endIndex = lineEl.children.length
 
         if (startIndex === -1 || endIndex === -1) {
-          for (let i = 0; i < lineEl.children.length; i++) {
-            text += stringify(lineEl.children[i])
-            if (startIndex === -1 && text.length === start)
+          const lineChildren = lineEl.children
+          for (let i = 0, len = lineChildren.length; i < len; i++) {
+            textLen += childTextLength(lineChildren[i])
+            if (startIndex === -1 && textLen === start)
               startIndex = i + 1
-            if (endIndex === -1 && text.length === end)
+            if (endIndex === -1 && textLen === end)
               endIndex = i + 1
+            if (startIndex !== -1 && endIndex !== -1)
+              break
           }
         }
 
@@ -268,10 +271,17 @@ function areDecorationsNested(items: ResolvedDecorationItem[]): boolean {
   return true
 }
 
-function stringify(el: ElementContent): string {
+function childTextLength(el: ElementContent): number {
   if (el.type === 'text')
-    return el.value
-  if (el.type === 'element')
-    return el.children.map(stringify).join('')
-  return ''
+    return el.value.length
+  if (el.type === 'element') {
+    const children = el.children
+    if (children.length === 1 && children[0].type === 'text')
+      return children[0].value.length
+    let len = 0
+    for (let i = 0; i < children.length; i++)
+      len += childTextLength(children[i])
+    return len
+  }
+  return 0
 }
