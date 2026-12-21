@@ -138,3 +138,25 @@ const highlighted = await codeToANSI(source, 'typescript', 'nord', {
   colorLevel: ansis.level,
 })
 ```
+
+### `codeToANSIFromHighlighter`
+
+`codeToANSI` uses Shiki's singleton highlighter. To use your own highlighter instance (for example one created with `createHighlighterCore` and fine-grained bundles), use the synchronous `codeToANSIFromHighlighter` from `@shikijs/cli/core` instead. The language and theme must already be loaded in the highlighter.
+
+```ts
+import { codeToANSIFromHighlighter } from '@shikijs/cli/core'
+import { createHighlighterCore } from 'shiki/core'
+import { createJavaScriptRegexEngine } from 'shiki/engine/javascript'
+
+const highlighter = await createHighlighterCore({
+  langs: [import('@shikijs/langs/typescript')],
+  themes: [import('@shikijs/themes/nord')],
+  engine: createJavaScriptRegexEngine(),
+})
+
+const highlighted = codeToANSIFromHighlighter(highlighter, source, 'typescript', 'nord')
+
+console.log(highlighted)
+```
+
+Importing from `@shikijs/cli/core` avoids pulling in the full `shiki` bundle. `codeToANSIFromHighlighter` is also re-exported from `@shikijs/cli` for convenience. It accepts the same optional `options?: CodeToANSIOptions` as the last parameter.
