@@ -63,7 +63,7 @@ describe('codeToANSI', () => {
 describe('codeToANSIFromHighlighter', () => {
   it('highlights with the given highlighter', async () => {
     const { createHighlighter } = await import('shiki')
-    const { codeToANSI, codeToANSIFromHighlighter } = await import('../src/code-to-ansi')
+    const { codeToANSI, codeToANSIFromHighlighter } = await import('../src/index')
 
     const highlighter = await createHighlighter({
       langs: ['typescript'],
@@ -79,10 +79,10 @@ describe('codeToANSIFromHighlighter', () => {
     highlighter.dispose()
   })
 
-  it('works with a core highlighter and respects colorLevel', async () => {
-    const { createHighlighterCore } = await import('shiki/core')
-    const { createJavaScriptRegexEngine } = await import('shiki')
-    const { codeToANSIFromHighlighter } = await import('../src/code-to-ansi')
+  it('works from the core subpath with a core highlighter and respects colorLevel', async () => {
+    const { createHighlighterCore } = await import('@shikijs/core')
+    const { createJavaScriptRegexEngine } = await import('@shikijs/engine-javascript')
+    const { codeToANSIFromHighlighter } = await import('../src/core')
 
     const highlighter = await createHighlighterCore({
       langs: [import('@shikijs/langs/javascript')],
