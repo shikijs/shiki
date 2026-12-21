@@ -1,3 +1,7 @@
+---
+outline: deep
+---
+
 # Transformers
 
 Shiki uses [`hast`](https://github.com/syntax-tree/hast), a AST format for HTML, to process the result and generate the HTML.
@@ -97,3 +101,133 @@ const customTransformer: ShikiTransformer = {
   },
 }
 ```
+
+## Recipes
+
+Many common code block customizations take only a few lines as userland transformers or CSS rules, without needing a dedicated built-in transformer.
+
+### Add a Language Class
+
+To attach a dynamic `language-<lang>` class to `<code>` (extending the static example at the top of this page), read `this.options.lang` in the `code` hook:
+
+```ts
+import type { ShikiTransformer } from 'shiki'
+
+const transformerLanguageClass: ShikiTransformer = {
+  name: 'language-class',
+  code(node) {
+    this.addClassToHast(node, `language-${this.options.lang}`)
+  },
+}
+```
+
+[`@shikijs/markdown-it`](/packages/markdown-it) adds this class automatically, and [`@shikijs/rehype`](/packages/rehype) provides an `addLanguageClass: true` option.
+
+### Code Block Title from Meta
+
+Read a `title="..."` attribute from `this.options.meta?.__raw` (see [Meta](#meta)) and attach it as a data attribute on `<pre>`:
+
+```ts
+import type { ShikiTransformer } from 'shiki'
+
+const RE_TITLE = /\btitle=(["'])(.*?)\1/
+
+const transformerMetaTitle: ShikiTransformer = {
+  name: 'meta-title',
+  pre(node) {
+    const match = this.options.meta?.__raw?.match(RE_TITLE)
+    if (match?.[2])
+      node.properties['data-title'] = match[2]
+  },
+}
+```
+
+Storing the title as `data-title` on `<pre>` avoids two common layout tradeoffs:
+
+- Injecting header elements _inside_ `<pre>` causes them to scroll horizontally with the code and get included in copy-paste selections.
+- Wrapping `<pre>` in an outer element (such as `<figure>`) inside the `root` hook works when you control the renderer, but can conflict with integrations like `@shikijs/markdown-it` or documentation frameworks that expect `<pre>` at the root.
+
+### Custom Highlight Variants
+
+Instead of embedding raw hex colors in comments (which do not adapt to light and dark themes), use [`transformerNotationMap`](/packages/transformers) to map custom comment notations to semantic classes and style them with theme-aware CSS variables:
+
+```ts
+import { transformerNotationMap } from '@shikijs/transformers'
+
+const transformerHighlightVariants = transformerNotationMap({
+  classMap: {
+    'hl-blue': 'highlighted blue',
+    'hl-green': 'highlighted green',
+  },
+  classActivePre: 'has-highlighted',
+})
+```
+
+You can then annotate lines with `// [!code hl-blue]` or multi-line ranges like `// [!code hl-green:2]`, and style `.highlighted.blue` and `.highlighted.green` in CSS.
+
+### Strip Comment Directives or Empty Lines
+
+Use the `preprocess` hook to filter lines before tokenization. For removing specific comment directives (such as `prettier-ignore` or `eslint-disable`), this avoids the overhead of `includeExplanation: true` required by `transformerRemoveComments`:
+
+```ts
+import type { ShikiTransformer } from 'shiki'
+
+const RE_DIRECTIVE = /^[ \t]*\/\/[ \t]*(?:prettier-ignore|eslint-disable[^\r\n]*)(?:\r?\n|$)/gm
+
+const transformerStripDirectives: ShikiTransformer = {
+  name: 'strip-directives',
+  preprocess(code) {
+    return code.replace(RE_DIRECTIVE, '')
+  },
+}
+```
+
+Similarly, to drop blank lines before highlighting:
+
+```ts
+import type { ShikiTransformer } from 'shiki'
+
+const transformerRemoveEmptyLines: ShikiTransformer = {
+  name: 'remove-empty-lines',
+  preprocess(code) {
+    return code
+      .split('\n')
+      .filter(line => line.trim().length > 0)
+      .join('\n')
+  },
+}
+```
+
+### Pure-CSS Line Numbers
+
+If you want line numbers without adding extra DOM nodes via [`transformerRenderLineNumber`](/packages/transformers#transformerrenderlinenumber), use CSS counters on `.line`:
+
+```css
+pre.shiki code {
+  counter-reset: step;
+  counter-increment: step 0;
+}
+
+pre.shiki code .line::before {
+  content: counter(step);
+  counter-increment: step;
+  display: inline-block;
+  width: 1.5rem;
+  margin-right: 1rem;
+  text-align: right;
+  opacity: 0.4;
+  user-select: none;
+}
+```
+
+Use `transformerRenderLineNumber` instead when you need explicit DOM elements or a custom starting line number via its `start` option.
+
+## Built-in vs. Userland Transformers
+
+[`@shikijs/transformers`](/packages/transformers) intentionally keeps a focused scope:
+
+- **Headless and zero-JS:** Built-in transformers emit semantic classes, attributes, or inline spans without bundled CSS, icons, or client-side JavaScript, keeping output portable across SSR, static HTML, and strict CSP setups.
+- **Inside `<pre><code>`:** Built-in transformers do not wrap `<pre>` with outer containers, headers, or toolbars, so they compose cleanly with Markdown plugins and framework renderers.
+- **Non-trivial internals:** Built-in transformers focus on transforms that rely on Shiki internals (such as comment parsing, cross-span word splitting, or token scope inspection) rather than short userland hooks.
+
+Interactive UI widgets and outer code frames - such as copy buttons, code folding, file tabs, and terminal headers - are best handled in userland transformers, community packages, or documentation frameworks like [VitePress](/packages/vitepress), [Astro](/packages/astro), and [Nuxt](/packages/nuxt).

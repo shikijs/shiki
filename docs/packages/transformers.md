@@ -60,11 +60,11 @@ const html = await codeToHtml(code, {
 
 ## Unstyled
 
-Transformers only applies classes and does not come with styles; you can provide your own CSS rules to style them properly.
+Transformers only apply classes and do not come with styles; you can provide your own CSS rules to style them properly. Built-in transformers stay headless, zero-JS, and inside `<pre><code>`. For custom patterns (such as language classes, code block titles, custom highlight variants, or UI widgets), see [Transformer Recipes](/guide/transformers#recipes) and [Built-in vs. Userland Transformers](/guide/transformers#built-in-vs-userland-transformers).
 
 ## Matching Algorithm
 
-We found that the algorithm for matching comments in v1 is sometime conterintuitive, where we are trying to fix it in a progressive way. Since v1.29.0, we introduced a new `matchAlgorithm` option to most of the transformer for you to toggle between different matching algorithms. Right now, the default is `v1` which is the old algorithm, and `v3` is the new algorithm. When Shiki v3 is landed, the default will be `v3`.
+Since v1.29.0, most notation transformers accept a `matchAlgorithm` option (`'v1' | 'v3'`) to control how comment notations count lines. Since Shiki v3.0, `'v3'` is the default; you can pass `matchAlgorithm: 'v1'` if you need the legacy v1 behavior.
 
 ```ts
 const html = await codeToHtml(code, {
@@ -80,7 +80,7 @@ const html = await codeToHtml(code, {
 
 ### `matchAlgorithm: 'v1'`
 
-The matching algorithm mostly affects the single-line comment matching, in `v1`, it will count the comment line as the first line, while in `v3`, it will count start from the comment line:
+The matching algorithm mostly affects single-line comment matching. In `v1`, it counts the comment line itself as the first line:
 
 ```ts
 // [\!code highlight:3]
@@ -455,6 +455,8 @@ pre.shiki .line-number {
   margin-right: 1em;
 }
 ```
+
+For a zero-DOM alternative using CSS counters, see [Pure-CSS Line Numbers](/guide/transformers#pure-css-line-numbers).
 
 ---
 
