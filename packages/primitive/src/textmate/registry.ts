@@ -20,15 +20,18 @@ export class Registry extends TextMateRegistry {
   private _textmateThemeCache = new WeakMap<IRawTheme, TextMateTheme>()
   private _loadedThemesCache: string[] | null = null
   private _loadedLanguagesCache: string[] | null = null
+  private _alias: Record<string, string>
+  private _grammarAlias: Record<string, string> = {}
 
   constructor(
     private _resolver: Resolver,
     private _themes: ThemeRegistrationResolved[],
     private _langs: LanguageRegistration[],
-    private _alias: Record<string, string> = {},
+    alias: Record<string, string> = {},
   ) {
     super(_resolver)
 
+    this._alias = { ...alias }
     this._themes.map(t => this.loadTheme(t))
     this.loadLanguages(this._langs)
   }
@@ -74,8 +77,21 @@ export class Registry extends TextMateRegistry {
     this._syncRegistry.setTheme(textmateTheme)
   }
 
+  public resolveLangAlias(name: string): string {
+    return resolveLangAlias(name, this._alias)
+  }
+
+  public setLangAlias(alias: string, lang: string | null): void {
+    if (lang == null)
+      delete this._alias[alias]
+    else
+      this._alias[alias] = lang
+    this._loadedLanguagesCache = null
+  }
+
   public getGrammar(name: string): Grammar | undefined {
-    name = resolveLangAlias(name, this._alias)
+    name = this.resolveLangAlias(name)
+    name = resolveLangAlias(name, this._grammarAlias)
     return this._resolvedGrammars.get(name)
   }
 
@@ -103,7 +119,7 @@ export class Registry extends TextMateRegistry {
     this._resolvedGrammars.set(lang.name, g)
     if (lang.aliases) {
       lang.aliases.forEach((alias) => {
-        this._alias[alias] = lang.name
+        this._grammarAlias[alias] = lang.name
       })
     }
     // Reset cache
@@ -190,6 +206,7 @@ export class Registry extends TextMateRegistry {
         ...new Set([
           ...this._resolvedGrammars.keys(),
           ...Object.keys(this._alias),
+          ...Object.keys(this._grammarAlias),
         ]),
       ]
     }
