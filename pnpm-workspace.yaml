@@ -4,6 +4,8 @@ minimumReleaseAgeExcludePrune: true
 minimumReleaseAgeExclude:
   - floating-vue@5.4.0
   - lz-string-es@1.0.0
+  - tm-grammars@1.33.0
+  - tm-themes@1.12.13
 
 trustPolicy: no-downgrade
 
@@ -107,8 +109,8 @@ catalogs:
     hast-util-from-html: ^2.0.3
     hast-util-to-html: ^9.0.6
     hast-util-to-string: ^3.0.1
-    tm-grammars: ^1.32.22
-    tm-themes: ^1.12.12
+    tm-grammars: ^1.33.0
+    tm-themes: ^1.12.13
     vscode-oniguruma: 1.7.0
   integrations:
     diff-match-patch-es: ^2.0.1

@@ -114,6 +114,7 @@ it('injections-side-effects angular-html', async () => {
         "angular-let-declaration",
         "angular-template",
         "angular-template-blocks",
+        "angular-template-tag",
         "angular-html",
         "js",
         "cjs",

@@ -54,6 +54,16 @@ export const bundledLanguagesInfo: BundledLanguageInfo[] = [
     'import': (() => import('@shikijs/langs/csv')) as DynamicImportLanguageRegistration
   },
   {
+    'id': 'elixir',
+    'name': 'Elixir',
+    'import': (() => import('@shikijs/langs/elixir')) as DynamicImportLanguageRegistration
+  },
+  {
+    'id': 'erb',
+    'name': 'ERB',
+    'import': (() => import('@shikijs/langs/erb')) as DynamicImportLanguageRegistration
+  },
+  {
     'id': 'glsl',
     'name': 'GLSL',
     'import': (() => import('@shikijs/langs/glsl')) as DynamicImportLanguageRegistration
@@ -78,6 +88,11 @@ export const bundledLanguagesInfo: BundledLanguageInfo[] = [
       'hbs'
     ],
     'import': (() => import('@shikijs/langs/handlebars')) as DynamicImportLanguageRegistration
+  },
+  {
+    'id': 'heex',
+    'name': 'HEEx',
+    'import': (() => import('@shikijs/langs/heex')) as DynamicImportLanguageRegistration
   },
   {
     'id': 'html',
@@ -168,6 +183,11 @@ export const bundledLanguagesInfo: BundledLanguageInfo[] = [
     'import': (() => import('@shikijs/langs/less')) as DynamicImportLanguageRegistration
   },
   {
+    'id': 'lua',
+    'name': 'Lua',
+    'import': (() => import('@shikijs/langs/lua')) as DynamicImportLanguageRegistration
+  },
+  {
     'id': 'markdown',
     'name': 'Markdown',
     'aliases': [
@@ -230,6 +250,22 @@ export const bundledLanguagesInfo: BundledLanguageInfo[] = [
     'import': (() => import('@shikijs/langs/regexp')) as DynamicImportLanguageRegistration
   },
   {
+    'id': 'rescript',
+    'name': 'ReScript',
+    'aliases': [
+      'res'
+    ],
+    'import': (() => import('@shikijs/langs/rescript')) as DynamicImportLanguageRegistration
+  },
+  {
+    'id': 'ruby',
+    'name': 'Ruby',
+    'aliases': [
+      'rb'
+    ],
+    'import': (() => import('@shikijs/langs/ruby')) as DynamicImportLanguageRegistration
+  },
+  {
     'id': 'sass',
     'name': 'Sass',
     'import': (() => import('@shikijs/langs/sass')) as DynamicImportLanguageRegistration
@@ -249,6 +285,11 @@ export const bundledLanguagesInfo: BundledLanguageInfo[] = [
       'zsh'
     ],
     'import': (() => import('@shikijs/langs/shellscript')) as DynamicImportLanguageRegistration
+  },
+  {
+    'id': 'slim',
+    'name': 'Slim',
+    'import': (() => import('@shikijs/langs/slim')) as DynamicImportLanguageRegistration
   },
   {
     'id': 'smithy',
@@ -280,6 +321,11 @@ export const bundledLanguagesInfo: BundledLanguageInfo[] = [
       'lit'
     ],
     'import': (() => import('@shikijs/langs/ts-tags')) as DynamicImportLanguageRegistration
+  },
+  {
+    'id': 'tsrx',
+    'name': 'TSRX',
+    'import': (() => import('@shikijs/langs/tsrx')) as DynamicImportLanguageRegistration
   },
   {
     'id': 'tsx',
@@ -360,12 +406,15 @@ export type BundledLanguage =
   | 'css'
   | 'csv'
   | 'cts'
+  | 'elixir'
+  | 'erb'
   | 'glsl'
   | 'gql'
   | 'graphql'
   | 'haml'
   | 'handlebars'
   | 'hbs'
+  | 'heex'
   | 'html'
   | 'html-derivative'
   | 'http'
@@ -386,6 +435,7 @@ export type BundledLanguage =
   | 'julia'
   | 'less'
   | 'lit'
+  | 'lua'
   | 'markdown'
   | 'marko'
   | 'md'
@@ -399,13 +449,18 @@ export type BundledLanguage =
   | 'py'
   | 'python'
   | 'r'
+  | 'rb'
   | 'regex'
   | 'regexp'
+  | 'res'
+  | 'rescript'
+  | 'ruby'
   | 'sass'
   | 'scss'
   | 'sh'
   | 'shell'
   | 'shellscript'
+  | 'slim'
   | 'smithy'
   | 'sql'
   | 'styl'
@@ -413,6 +468,7 @@ export type BundledLanguage =
   | 'svelte'
   | 'ts'
   | 'ts-tags'
+  | 'tsrx'
   | 'tsx'
   | 'typescript'
   | 'vue'

@@ -373,11 +373,11 @@ catalogs:
       specifier: ^3.0.1
       version: 3.0.1
     tm-grammars:
-      specifier: ^1.32.22
-      version: 1.32.22
+      specifier: ^1.33.0
+      version: 1.33.0
     tm-themes:
-      specifier: ^1.12.12
-      version: 1.12.12
+      specifier: ^1.12.13
+      version: 1.12.13
     vscode-oniguruma:
       specifier: 1.7.0
       version: 1.7.0
@@ -705,10 +705,10 @@ importers:
         version: 1.3.1
       tm-grammars:
         specifier: catalog:inlined
-        version: 1.32.22
+        version: 1.33.0
       tm-themes:
         specifier: catalog:inlined
-        version: 1.12.12
+        version: 1.12.13
       tsdown:
         specifier: catalog:bundling
         version: 0.23.4(@volar/typescript@2.4.30(typescript@6.0.3))(@vue/language-core@3.3.11)(tsx@4.23.15)(typescript@6.0.3)(vue-tsc@3.3.14(typescript@6.0.3))
@@ -788,10 +788,10 @@ importers:
         version: 4.1.0(@vue/devtools-api@8.2.1)(typescript@6.0.3)(vue@3.5.44(typescript@6.0.3))
       tm-grammars:
         specifier: catalog:inlined
-        version: 1.32.22
+        version: 1.33.0
       tm-themes:
         specifier: catalog:inlined
-        version: 1.12.12
+        version: 1.12.13
       unocss:
         specifier: catalog:docs
         version: 66.12.0(@oxc-project/types@0.156.0)(cac@7.1.0)(rolldown@1.2.16)(rollup@4.67.3)(srvx@1.0.8)(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1))
@@ -892,7 +892,7 @@ importers:
     devDependencies:
       tm-grammars:
         specifier: catalog:inlined
-        version: 1.32.22
+        version: 1.33.0
 
   packages/langs-precompiled:
     dependencies:
@@ -905,7 +905,7 @@ importers:
     devDependencies:
       tm-grammars:
         specifier: catalog:inlined
-        version: 1.32.22
+        version: 1.33.0
 
   packages/magic-move:
     dependencies:
@@ -1159,10 +1159,10 @@ importers:
         version: 3.5.0
       tm-grammars:
         specifier: catalog:inlined
-        version: 1.32.22
+        version: 1.33.0
       tm-themes:
         specifier: catalog:inlined
-        version: 1.12.12
+        version: 1.12.13
       vscode-oniguruma:
         specifier: catalog:inlined
         version: 1.7.0
@@ -1276,7 +1276,7 @@ importers:
     devDependencies:
       tm-themes:
         specifier: catalog:inlined
-        version: 1.12.12
+        version: 1.12.13
 
   packages/transformers:
     dependencies:
@@ -4925,6 +4925,7 @@ packages:
   glob@13.0.6:
     resolution: {integrity: sha512-Wjlyrolmm8uDpm/ogGyXZXb1Z+Ca2B8NbJwqBVg0axK9GbBeoS7yGV6vjXnYdGm6X53iehEuxxbyiKp8QmN4Vw==}
     engines: {node: 18 || 20 || >=22}
+    deprecated: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
 
   glob@7.2.3:
     resolution: {integrity: sha512-nFR0zLpU2YCaRxwoCJvL6UvCH2JFyFVIvwTLsIf21AuHlMskA1hhTdk+LlYJtOlYt9v6dvszD2BGRqBL+iQK9Q==}
@@ -6399,11 +6400,11 @@ packages:
     resolution: {integrity: sha512-LgO3D9yZJjApUiuUfl9iFAwrtaX4+lok3wJIqttGoKCHlWUqHqbQpnxCf82L8FjgKsh4iGo78hqJwgL8F6To2A==}
     engines: {node: '>=14.0.0'}
 
-  tm-grammars@1.32.22:
-    resolution: {integrity: sha512-VKWL+UiqlGqbGHonRbrBc0kkqDIHUUiVO/A2rBTBz5LBXKA8Fe2f34O1YiBI7ED37tTUlT3MGmLf9+0F/H4/Ww==}
+  tm-grammars@1.33.0:
+    resolution: {integrity: sha512-4Ck1RYLazxEQwg899DS/scrqQ/nYVxe5tQdRWqkCoMmAprhUenac20oU91sqe0+BuKxTwqy9MJ/U1XeB3T9xig==}
 
-  tm-themes@1.12.12:
-    resolution: {integrity: sha512-okyxQlASpDOtUA40+ZT0IGQyfObGOknntHY3kujfUlD8lj3ERMObDJNRgvlc/baVMsnJVQmtAB2nE7LFGTo0qQ==}
+  tm-themes@1.12.13:
+    resolution: {integrity: sha512-2kWUixAWaCLgih/SMRn1o5MnZ74NtnZsiPHAONK286G0AxEiGMTHA9T3nJ9dU4IVRQz2Bd7AYvifF7O2gGXxQw==}
 
   to-regex-range@5.0.1:
     resolution: {integrity: sha512-65P7iz6X5yEr1cwcgvQxbbIw7Uk3gOy5dIdtZ4rDveLqhrdJP+Li/Hx6tyK0NEb+2GCyneCMJiGqrADCSNk8sQ==}
@@ -6906,18 +6907,22 @@ packages:
   yuku-ast@0.19.0:
     resolution: {integrity: sha512-PyCsiScaelhxBGzL8dyeJkLqvRZycoh78R31Vrt/WqYrm0hMFoKwIw/X7Dx5mBKLWAMlV9I9HEyBOHnj2gZVyw==}
     engines: {node: '>=14.18.0'}
+    deprecated: 'Yuku is now one package with one core. Use "yuku" instead: https://yuku.fyi/javascript/. Existing installs keep working but get no more fixes.'
 
   yuku-codegen@0.19.0:
     resolution: {integrity: sha512-uymAKHjDuaP4BEpkXC/BSLz4DUEF5oArZ5AuD3888nb2miChjWSgpPdojEJxm3pjpXkgUaCRJQyNAbnMN33wHg==}
     engines: {node: '>=14.18.0'}
+    deprecated: 'Yuku is now one package with one core. Use "yuku" instead: https://yuku.fyi/javascript/. Existing installs keep working but get no more fixes.'
 
   yuku-core@0.19.0:
     resolution: {integrity: sha512-kYK9e1XdfirNhkipzW0wmMcSWcVF/CWnuugodfVYRCUwvoBefweL9HzB96OiKEhsx78V5WbUxbJqlizMX869Qg==}
     engines: {node: '>=14.18.0'}
+    deprecated: 'Yuku is now one package with one core. Use "yuku" instead: https://yuku.fyi/javascript/. Existing installs keep working but get no more fixes.'
 
   yuku-parser@0.19.0:
     resolution: {integrity: sha512-XrBh9ZiQK5mJVRxZBAvD6LwRyAYrK3MFtH3+onyuxFL5hFD44EC3QOmIC1FjTj6H2MMwq46/NAI+NZxLZPZgxg==}
     engines: {node: '>=14.18.0'}
+    deprecated: 'Yuku is now one package with one core. Use "yuku" instead: https://yuku.fyi/javascript/. Existing installs keep working but get no more fixes.'
 
   yuku@0.25.0:
     resolution: {integrity: sha512-iAlHlpPmcjRqUauDkW9xF33b+jsUzTrrv49FfPLBNxEAUWuU7XN8tBUGjBHYPCEF/d3632MhG6GjCZutecA8Ng==}
@@ -12071,9 +12076,9 @@ snapshots:
 
   tinyrainbow@3.2.0: {}
 
-  tm-grammars@1.32.22: {}
+  tm-grammars@1.33.0: {}
 
-  tm-themes@1.12.12: {}
+  tm-themes@1.12.13: {}
 
   to-regex-range@5.0.1:
     dependencies:
