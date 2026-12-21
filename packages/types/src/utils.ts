@@ -2,7 +2,9 @@ export type Awaitable<T> = T | Promise<T>
 export type MaybeGetter<T> = Awaitable<MaybeModule<T>> | (() => Awaitable<MaybeModule<T>>)
 export type MaybeModule<T> = T | { default: T }
 export type MaybeArray<T> = T | T[]
-export type RequireKeys<T, K extends keyof T> = Omit<T, K> & Required<Pick<T, K>>
+export type RequireKeys<T, K extends keyof T> = Omit<T, K> & {
+  [P in K]-?: Exclude<T[P], undefined>
+}
 
 interface Nothing { }
 
