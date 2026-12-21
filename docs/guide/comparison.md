@@ -30,7 +30,7 @@ Because Shiki supports standard TextMate grammars and VS Code themes, you can us
 
 ### Flexible Engines and Bundles
 
-While Shiki supports the Oniguruma WebAssembly engine for full TextMate compatibility, it also ships a pure [JavaScript RegExp engine](/guide/regex-engines#javascript-regexp-engine) (no WASM required), [precompiled languages](/guide/regex-engines#precompiled-languages), and [fine-grained bundles](/guide/bundles#fine-grained-bundle) so you only ship what you use.
+While Shiki supports the Oniguruma WebAssembly engine for full TextMate compatibility, it also ships a pure [JavaScript RegExp engine](/guide/regex-engines#javascript-regexp-engine) (no WASM required), [precompiled languages](/guide/regex-engines#pre-compiled-languages), and [fine-grained bundles](/guide/bundles#fine-grained-bundle) so you only ship what you use.
 
 ## When to Consider Alternatives
 
