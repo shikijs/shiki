@@ -114,6 +114,145 @@ describe('getPatternPrefilter', () => {
 
     const pfEscEndRange = getPatternPrefilter(/[\u0030-\u0035]/dgv)
     expect(pfEscEndRange.hasAnyMask).toBe(false)
+
+    // Escaped range start, escaped range end, and both escaped (#1382)
+    const re = (pattern: string): RegExp => new RegExp(pattern, 'dgv')
+
+    const pfEscStart = getPatternPrefilter(re('[\\>-z]'))
+    // Covers 61 chars (charCodes 62..122, > 36 bits) so anyMask is skipped rather than incomplete
+    expect(pfEscStart.hasAnyMask).toBe(false)
+    expect(pfEscStart.cnf).toEqual([])
+
+    const pfEscBoth = getPatternPrefilter(re('[\\)-\\/]'))
+    expect(pfEscBoth.hasAnyMask).toBe(true)
+    // Includes ',' (44 -> bit 12 of anyMask1), '*' (42), '+' (43), '.' (46)
+    expect(pfEscBoth.anyMask1 & (1 << (44 - 32))).not.toBe(0)
+    expect(pfEscBoth.anyMask1 & (1 << (42 - 32))).not.toBe(0)
+    expect(pfEscBoth.anyMask1 & (1 << (46 - 32))).not.toBe(0)
+
+    const pfEscDashRange = getPatternPrefilter(re('[\\--\\<]'))
+    expect(pfEscDashRange.hasAnyMask).toBe(true)
+    // Includes '0' (48 -> bit 16 of anyMask1) and ';' (59 -> bit 27 of anyMask1)
+    expect(pfEscDashRange.anyMask1 & (1 << (48 - 32))).not.toBe(0)
+    expect(pfEscDashRange.anyMask1 & (1 << (59 - 32))).not.toBe(0)
+
+    const pfEscSmallRange = getPatternPrefilter(re('[\\)-,]'))
+    expect(pfEscSmallRange.cnf).toEqual([
+      [')', '*', '+', ','],
+    ])
+
+    const pfEscEnd = getPatternPrefilter(re('[!-\\/]'))
+    expect(pfEscEnd.hasAnyMask).toBe(true)
+    expect(pfEscEnd.anyMask1 & (1 << (44 - 32))).not.toBe(0)
+
+    const pfControlRange = getPatternPrefilter(re('[\\t-\\r]'))
+    expect(pfControlRange.cnf).toEqual([
+      ['\t', '\n', '\v', '\f', '\r'],
+    ])
+
+    // `\b` inside a character class is backspace (0x08), not literal 'b'
+    const pfBackspace = getPatternPrefilter(re('[\\b]'))
+    expect(pfBackspace.cnf).toEqual([
+      ['\b'],
+    ])
+    expect(pfBackspace.anyMask0).toBe(1 << 8)
+    expect(pfBackspace.anyMask3).toBe(0)
+
+    // Escaped literal followed by v-flag `--` subtraction bails cleanly
+    const pfEscThenSubtract = getPatternPrefilter(re('[\\---a]'))
+    expect(pfEscThenSubtract.hasAnyMask).toBe(false)
+
+    // Unescaped start with `\u` range end bails cleanly
+    const pfUnicodeEnd = getPatternPrefilter(re('[a-\\u007A]'))
+    expect(pfUnicodeEnd.hasAnyMask).toBe(false)
+
+    // Scanner with prefiltering enabled (>3 patterns) matches chars inside escaped ranges
+    const escapedRangeScanner = new JavaScriptScanner(
+      [
+        re('[\\>-z]'),
+        re('[\\)-\\/]'),
+        /x/dgv,
+        /y/dgv,
+      ],
+      {
+        regexConstructor: p => new RegExp(p, 'dgv'),
+      },
+    )
+    expect(
+      escapedRangeScanner.findNextMatchSync(createJavaScriptEngineString('Year'), 0, 0),
+    ).toEqual({
+      index: 0,
+      captureIndices: [
+        { start: 0, end: 1, length: 1 },
+      ],
+    })
+    expect(
+      escapedRangeScanner.findNextMatchSync(createJavaScriptEngineString(','), 0, 0),
+    ).toEqual({
+      index: 1,
+      captureIndices: [
+        { start: 0, end: 1, length: 1 },
+      ],
+    })
+  })
+
+  it('tokenizes bibtex and crystal grammars accurately with prefiltering (#1382)', async () => {
+    const { createHighlighterCoreSync } = await import('../../core/src/index')
+    const { createJavaScriptRegexEngine } = await import('../src/engine-compile')
+    const [{ default: bibtex }, { default: crystal }] = await Promise.all([
+      import('@shikijs/langs/bibtex'),
+      import('@shikijs/langs/crystal'),
+    ])
+
+    const engine = createJavaScriptRegexEngine()
+    const highlighter = createHighlighterCoreSync({
+      engine,
+      langs: [bibtex, crystal],
+      themes: [],
+    })
+
+    try {
+      const bib = highlighter.getLanguage('bibtex')
+      const bibHeader = bib.tokenizeLine('@Inproceedings{key,', null, 0)
+      expect(
+        bibHeader.tokens.map(t => [
+          '@Inproceedings{key,'.slice(t.startIndex, t.endIndex),
+          t.scopes.at(-1),
+        ]),
+      ).toEqual([
+        ['@', 'punctuation.definition.keyword.bibtex'],
+        ['Inproceedings', 'keyword.other.entry-type.bibtex'],
+        ['{', 'punctuation.section.entry.begin.bibtex'],
+        ['key', 'entity.name.type.entry-key.bibtex'],
+        [',', 'meta.entry.braces.bibtex'],
+      ])
+
+      const bibField = bib.tokenizeLine('  Year = {2006},', bibHeader.ruleStack, 0)
+      expect(
+        bibField.tokens.some(t =>
+          '  Year = {2006},'.slice(t.startIndex, t.endIndex) === 'Year'
+          && t.scopes.at(-1) === 'support.function.key.bibtex',
+        ),
+      ).toBe(true)
+
+      const cr = highlighter.getLanguage('crystal')
+      let state = null
+      let propertyTokens: Array<[string, string | undefined]> = []
+      for (const line of ['struct User', '  property name, age', 'end']) {
+        const res = cr.tokenizeLine(line, state, 0)
+        state = res.ruleStack
+        if (line.includes('property')) {
+          propertyTokens = res.tokens.map(t => [
+            line.slice(t.startIndex, t.endIndex),
+            t.scopes.at(-1),
+          ])
+        }
+      }
+      expect(propertyTokens).toContainEqual(['name', 'variable.other.crystal'])
+    }
+    finally {
+      highlighter.dispose()
+    }
   })
 
   it('handles escapes, unicode properties, named groups, and quantifiers', () => {
