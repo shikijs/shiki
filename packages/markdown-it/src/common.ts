@@ -68,14 +68,17 @@ interface FenceRenderer {
  */
 export function trackFenceToken(markdownit: FenceRenderer): () => FenceToken | undefined {
   let fenceToken: FenceToken | undefined
-  const renderFence = markdownit.renderer.rules.fence!
-  markdownit.renderer.rules.fence = (tokens, idx, ...rest) => {
+  const renderFence = markdownit.renderer.rules.fence
+  if (!renderFence)
+    return () => undefined
+  markdownit.renderer.rules.fence = function (this: any, tokens, idx, ...rest) {
+    const prev = fenceToken
     fenceToken = tokens[idx]
     try {
-      return renderFence(tokens, idx, ...rest)
+      return renderFence.call(this, tokens, idx, ...rest)
     }
     finally {
-      fenceToken = undefined
+      fenceToken = prev
     }
   }
   return () => fenceToken
@@ -90,7 +93,9 @@ export function blockClassTransformer(lang: string, token: FenceToken | undefine
   return {
     name: '@shikijs/markdown-it:block-class',
     code(node) {
-      const classes = attrs.filter(([name]) => name === 'class').map(([, value]) => value)
+      const classes = attrs
+        .filter(([name, value]) => name === 'class' && value)
+        .map(([, value]) => value)
       node.properties.class = [...classes, `language-${lang}`].join(' ')
       for (const [name, value] of attrs) {
         if (name !== 'class')
