@@ -198,6 +198,35 @@ it('continues offsets in a clone', async () => {
   ])
 })
 
+it('does not share token arrays between a clone and the original', async () => {
+  const highlighter = await createHighlighter({
+    langs: ['ts'],
+    themes: ['vitesse-light'],
+  })
+  const options: ShikiStreamTokenizerOptions = { highlighter, lang: 'ts', theme: 'vitesse-light' }
+  const original = new ShikiStreamTokenizer(options)
+  await original.enqueue('const a = 1\nconst b')
+
+  const clone = original.clone()
+  expect(clone.tokensStable).not.toBe(original.tokensStable)
+  expect(clone.tokensUnstable).not.toBe(original.tokensUnstable)
+
+  await clone.enqueue(' = 2\n')
+  await original.enqueue(' = 3\n')
+
+  expect(clone.tokensStable.map(t => t.content).join('')).toBe('const a = 1\nconst b = 2\n')
+  expect(original.tokensStable.map(t => t.content).join('')).toBe('const a = 1\nconst b = 3\n')
+  expectSameTokens(options, 'const a = 1\nconst b = 2\n', clone.tokensStable)
+  expectSameTokens(options, 'const a = 1\nconst b = 3\n', original.tokensStable)
+
+  // Cloned before any line is complete: original's stable history stays empty
+  const unfinished = new ShikiStreamTokenizer(options)
+  await unfinished.enqueue('const b')
+  const unfinishedClone = unfinished.clone()
+  await unfinishedClone.enqueue(' = 2\n')
+  expect(unfinished.tokensStable).toEqual([])
+})
+
 it('restarts offsets after clear() and close()', async () => {
   const highlighter = await createHighlighter({
     langs: ['ts'],
