@@ -7,7 +7,7 @@ import type { Transformer } from 'unified'
 import type { RehypeShikiHandler } from './handlers'
 import type { RehypeShikiCoreOptions } from './types'
 import { isSpecialLang } from 'shiki/core'
-import { visit } from 'unist-util-visit'
+import { SKIP, visit } from 'unist-util-visit'
 import { InlineCodeHandlers, PreHandler } from './handlers'
 
 export * from './types'
@@ -135,19 +135,24 @@ function rehypeShikiFromHighlighter(
         ? parseMetaString?.(parsed.meta, node, tree)
         : undefined
 
-      const processNode = (targetLang: string): void => {
+      const processNode = (targetLang: string): number => {
         const fragment = highlight(targetLang, parsed.code, parsed.meta, meta ?? {})
         if (!fragment)
-          return
+          return 1
 
         if (parsed.type === 'inline') {
           const head = fragment.children[0]
-          if (head.type === 'element' && head.tagName === 'pre') {
+          if (head?.type === 'element' && head.tagName === 'pre') {
             head.tagName = 'span'
           }
         }
 
-        parent.children[index] = fragment as any
+        const currentIndex = parent.children.indexOf(node)
+        if (currentIndex === -1)
+          return 1
+
+        parent.children.splice(currentIndex, 1, ...fragment.children as any)
+        return fragment.children.length
       }
 
       if (lazyLoad) {
@@ -155,7 +160,9 @@ function rehypeShikiFromHighlighter(
           // passed language is checked in sync, promise `.catch()` wouldn't work
           queue.push(
             highlighter.loadLanguage(lang)
-              .then(() => processNode(lang))
+              .then(() => {
+                processNode(lang)
+              })
               .catch((error) => {
                 if (fallbackLanguage) {
                   onFallback?.({ requestedLanguage: lang, fallbackLanguage })
@@ -173,7 +180,8 @@ function rehypeShikiFromHighlighter(
         catch (error) {
           if (fallbackLanguage) {
             onFallback?.({ requestedLanguage: lang, fallbackLanguage })
-            return processNode(fallbackLanguage)
+            const inserted = processNode(fallbackLanguage)
+            return [SKIP, index + inserted]
           }
           else if (onError) {
             onError(error)
@@ -184,11 +192,12 @@ function rehypeShikiFromHighlighter(
         }
       }
       else {
-        processNode(lang)
+        const inserted = processNode(lang)
+        return [SKIP, index + inserted]
       }
 
       // don't visit processed nodes
-      return 'skip'
+      return SKIP
     })
 
     if (queue.length > 0) {
