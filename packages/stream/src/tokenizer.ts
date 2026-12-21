@@ -19,6 +19,7 @@ export class ShikiStreamTokenizer {
     options: ShikiStreamTokenizerOptions,
   ) {
     this.options = options
+    this.lastStableGrammarState = options.grammarState
   }
 
   /**
@@ -72,7 +73,7 @@ export class ShikiStreamTokenizer {
     this.tokensUnstable = []
     this.lastUnstableCodeChunk = ''
     this.lastUnstableCodeOffset = 0
-    this.lastStableGrammarState = undefined
+    this.lastStableGrammarState = this.options.grammarState
     return {
       stable,
     }
@@ -83,7 +84,7 @@ export class ShikiStreamTokenizer {
     this.tokensUnstable = []
     this.lastUnstableCodeChunk = ''
     this.lastUnstableCodeOffset = 0
-    this.lastStableGrammarState = undefined
+    this.lastStableGrammarState = this.options.grammarState
   }
 
   clone(): ShikiStreamTokenizer {

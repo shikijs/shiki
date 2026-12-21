@@ -1,10 +1,14 @@
 import type { Root } from 'hast'
 import fs from 'node:fs/promises'
+import { createJavaScriptRegexEngine } from '@shikijs/engine-javascript'
+import javascript from '@shikijs/langs/javascript'
+import vitesseLight from '@shikijs/themes/vitesse-light'
 import rehypeRaw from 'rehype-raw'
 import rehypeStringify from 'rehype-stringify'
 import remarkParse from 'remark-parse'
 import remarkRehype from 'remark-rehype'
 import { createHighlighter } from 'shiki'
+import { createHighlighterCore } from 'shiki/core'
 import { unified } from 'unified'
 
 import { visit } from 'unist-util-visit'
@@ -12,15 +16,17 @@ import { expect, it, vi } from 'vitest'
 import { transformerMetaHighlight } from '../../transformers/src'
 import rehypeShikiFromHighlighter from '../src/core'
 
-it('run', async () => {
-  using highlighter = await createHighlighter({
-    themes: [
-      'vitesse-light',
-    ],
-    langs: [
-      'javascript',
-    ],
-  })
+it.each([false, true])('run with core: %s', async (core) => {
+  using highlighter = core
+    ? await createHighlighterCore({
+        themes: [vitesseLight],
+        langs: [javascript],
+        engine: createJavaScriptRegexEngine(),
+      })
+    : await createHighlighter({
+        themes: ['vitesse-light'],
+        langs: ['javascript'],
+      })
 
   const file = unified()
     .use(remarkParse)
@@ -355,4 +361,73 @@ it('lazy loading error handling throws when no fallback or onError', async () =>
       .use(rehypeStringify)
       .process(markdown),
   ).rejects.toThrow()
+})
+
+it('unwraps Root nodes from highlighted HAST output (#1033)', async () => {
+  using highlighter = await createHighlighter({
+    themes: ['vitesse-light'],
+    langs: ['javascript'],
+  })
+
+  const processor = unified()
+    .use(remarkParse)
+    .use(remarkRehype)
+    .use(rehypeShikiFromHighlighter, highlighter, {
+      theme: 'vitesse-light',
+      inline: 'tailing-curly-colon',
+    })
+
+  const markdown = '```js\nconst a = 1\n```\n\nInline `const b = 2{:js}` code'
+  const tree = await processor.run(processor.parse(markdown)) as Root
+
+  const rootNodes: unknown[] = []
+  visit(tree, 'root', (node) => {
+    rootNodes.push(node)
+  })
+
+  expect(rootNodes).toHaveLength(1)
+  expect(rootNodes[0]).toBe(tree)
+  expect(tree.children[0]).toMatchObject({
+    type: 'element',
+    tagName: 'pre',
+  })
+})
+
+it('unwraps Root nodes cleanly with lazy loading and multiple children', async () => {
+  using highlighter = await createHighlighter({
+    themes: ['vitesse-light'],
+    langs: [],
+  })
+
+  const processor = unified()
+    .use(remarkParse)
+    .use(remarkRehype)
+    .use(rehypeShikiFromHighlighter, highlighter, {
+      lazy: true,
+      theme: 'vitesse-light',
+      transformers: [
+        {
+          root(node) {
+            node.children.unshift({
+              type: 'element',
+              tagName: 'div',
+              properties: { class: 'wrapper-header' },
+              children: [],
+            })
+          },
+        },
+      ],
+    })
+
+  const markdown = '```js\nconst a = 1\n```\n\n```ts\nconst b: number = 2\n```'
+  const tree = await processor.run(processor.parse(markdown)) as Root
+
+  const rootNodes: unknown[] = []
+  visit(tree, 'root', (node) => {
+    rootNodes.push(node)
+  })
+
+  expect(rootNodes).toHaveLength(1)
+  const elements = tree.children.filter(c => c.type === 'element')
+  expect(elements.map(e => e.tagName)).toEqual(['div', 'pre', 'div', 'pre'])
 })

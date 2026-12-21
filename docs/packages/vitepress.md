@@ -111,6 +111,18 @@ console.log('hello')
 
 <div class="h-100" /> <!-- leaving some space for the query above -->
 
+### Popup compilation
+
+To reduce Vue template AST size and build memory on pages with many richly documented hovers, you can opt in to compiling popup content as static HTML in ordinary VitePress code fences:
+
+```ts
+transformerTwoslash({ optimizePopups: true })
+```
+
+Hover information, documentation, errors, and completions remain available. Interpolated `*-vue` fences, custom renderers, and unrecognized hook orders keep their full HAST.
+
+All `code()` hooks can inspect popup descendants. Register Twoslash before custom `pre()` hooks to enable the optimization. Those hooks and later `root()` hooks see the optimized popup content as a string. Keep the default (`optimizePopups: false`) when later hooks need popup descendants or when applying scoped SFC styles directly to them. With `optimizePopups: true`, scoped SFC styles do not apply to the inserted descendants; use global styles or a `:deep()` selector anchored to `.twoslash-popup-container`. The package's global popup styles work with either setting.
+
 ### Vue Single File Component
 
 In addition, this plugin also integrated [`twoslash-vue`](https://twoslash.netlify.app/packages/vue) for you, so that you can also highlight Vue SFC blocks with `vue twoslash`:
@@ -163,6 +175,24 @@ export default defineConfig({
   }
 })
 ```
+
+#### Reuse the cache in GitHub Actions
+
+After enabling the file system cache above, add a cache step after checkout and dependency installation. For a pnpm workspace that runs VitePress from `docs/`, use:
+
+```yaml
+- uses: actions/cache@v5
+  with:
+    path: docs/.vitepress/cache/twoslash
+    key: ${{ runner.os }}-twoslash-v1-${{ hashFiles('pnpm-lock.yaml', 'docs/**/*.md', 'docs/**/*.ts', 'docs/.vitepress/config.*', 'docs/**/tsconfig*.json', 'tsconfig*.json', 'packages/**/*.ts') }}
+
+- run: pnpm exec vitepress build
+  working-directory: docs
+```
+
+The cache directory is relative to VitePress's process working directory, not its configured site root. For a build run from the repository root, or if you pass a custom `dir` to `createFileSystemTypesCache`, adjust `path` accordingly. Cache only the Twoslash subdirectory so other VitePress caches are unaffected.
+
+Twoslash looks up a result by snippet text, so changing an imported type or compiler option may not change an entry's filename. Adjust the hash inputs to include your lockfile, snippet sources, VitePress and TypeScript configuration, and any local sources or declarations that snippets import. Use an exact key without `restore-keys`; restoring an older cache could reuse results computed against different types.
 
 ### Inline Cache (experimental)
 

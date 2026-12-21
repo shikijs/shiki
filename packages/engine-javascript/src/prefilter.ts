@@ -183,56 +183,45 @@ function analyzePattern(src: string, ignoreCase: boolean): PatternPrefilter {
       : [0, 0, 0, 0]
     let validMask = !negated
     let depth = 1
-    while (pos < len && depth > 0) {
+
+    // Returns ASCII char code (0..127), -1 for `\d`, or -2 to bail out of mask/chars extraction.
+    function readClassAtom(): number {
       const c = src[pos]
       if (c === '\\') {
         pos++
         const esc = src[pos++]
         if (esc === undefined)
-          break
-        if (validMask) {
-          if (esc === 'n') {
-            addCharToMask(10, mask!)
-            chars?.push('\n')
-          }
-          else if (esc === 'r') {
-            addCharToMask(13, mask!)
-            chars?.push('\r')
-          }
-          else if (esc === 't') {
-            addCharToMask(9, mask!)
-            chars?.push('\t')
-          }
-          else if (esc === 'f') {
-            addCharToMask(12, mask!)
-            chars?.push('\f')
-          }
-          else if (esc === 'v') {
-            addCharToMask(11, mask!)
-            chars?.push('\v')
-          }
-          else if (esc === 'd') {
-            mask![1] |= MASK_DIGIT[1]
-            chars = null
-          }
-          else if ('DsSwWpPxuc0123456789q'.includes(esc)) {
-            validMask = false
-            chars = null
-          }
-          else {
-            const cc = esc.charCodeAt(0)
-            if (cc < 128) {
-              addCharToMask(cc, mask!)
-              chars?.push(esc)
-            }
-            else {
-              validMask = false
-              chars = null
-            }
-          }
-        }
-        continue
+          return -2
+        if (esc === 'n')
+          return 10
+        if (esc === 'r')
+          return 13
+        if (esc === 't')
+          return 9
+        if (esc === 'f')
+          return 12
+        if (esc === 'v')
+          return 11
+        if (esc === 'b')
+          return 8
+        if (esc === 'd')
+          return -1
+        if ('DsSwWpPxuc0123456789q'.includes(esc))
+          return -2
+        const cc = esc.charCodeAt(0)
+        return cc < 128
+          ? cc
+          : -2
       }
+      pos++
+      const cc = c.charCodeAt(0)
+      return cc < 128
+        ? cc
+        : -2
+    }
+
+    while (pos < len && depth > 0) {
+      const c = src[pos]
       if (c === '[') {
         depth++
         validMask = false
@@ -251,45 +240,61 @@ function analyzePattern(src: string, ignoreCase: boolean): PatternPrefilter {
         pos += 2
         continue
       }
-      if (validMask) {
-        if (src[pos + 1] === '-' && src[pos + 2] !== ']' && src[pos + 2] !== undefined) {
-          if (src[pos + 2] !== '\\') {
-            const lo = c.charCodeAt(0)
-            const hi = src.charCodeAt(pos + 2)
-            if (hi >= lo && hi < 128) {
-              for (let cc = lo; cc <= hi; cc++)
-                addCharToMask(cc, mask!)
-              if (chars !== null && hi - lo <= 8) {
-                for (let cc = lo; cc <= hi; cc++)
-                  chars.push(String.fromCharCode(cc))
-              }
-              else {
-                chars = null
-              }
-              pos += 3
-              continue
-            }
-          }
-          validMask = false
-          chars = null
-          pos++
+      if (!validMask) {
+        if (c === '\\') {
+          pos += 2
           continue
         }
-        const cc = c.charCodeAt(0)
-        if (cc < 128) {
-          addCharToMask(cc, mask!)
-          if (chars !== null) {
-            chars.push(c)
+        pos++
+        continue
+      }
+
+      const atom = readClassAtom()
+      if (atom === -1) {
+        mask![1] |= MASK_DIGIT[1]
+        chars = null
+        continue
+      }
+      if (atom === -2) {
+        validMask = false
+        chars = null
+        continue
+      }
+
+      if (
+        src[pos] === '-'
+        && src[pos + 1] !== '-'
+        && src[pos + 1] !== ']'
+        && src[pos + 1] !== '['
+        && src[pos + 1] !== undefined
+      ) {
+        pos++ // skip '-'
+        const hi = readClassAtom()
+        if (hi >= atom && hi < 128) {
+          for (let cc = atom; cc <= hi; cc++)
+            addCharToMask(cc, mask!)
+          if (chars !== null && hi - atom <= 8) {
+            for (let cc = atom; cc <= hi; cc++)
+              chars.push(String.fromCharCode(cc))
             if (chars.length > 8)
               chars = null
           }
+          else {
+            chars = null
+          }
+          continue
         }
-        else {
-          validMask = false
-          chars = null
-        }
+        validMask = false
+        chars = null
+        continue
       }
-      pos++
+
+      addCharToMask(atom, mask!)
+      if (chars !== null) {
+        chars.push(String.fromCharCode(atom))
+        if (chars.length > 8)
+          chars = null
+      }
     }
 
     let uniqChars: string[] | null = null
@@ -582,7 +587,15 @@ function analyzePattern(src: string, ignoreCase: boolean): PatternPrefilter {
         }
         else if ('DsSwW0123456789k'.includes(esc)) {
           hasNonLiteral = true
-          if (esc === 'k' && src[pos] === '<') {
+          if (esc >= '1' && esc <= '9') {
+            while (pos < len && src[pos] >= '0' && src[pos] <= '9')
+              pos++
+          }
+          else if (esc === '0') {
+            while (pos < len && src[pos] >= '0' && src[pos] <= '7')
+              pos++
+          }
+          else if (esc === 'k' && src[pos] === '<') {
             const close = src.indexOf('>', pos)
             pos = close >= 0
               ? close + 1

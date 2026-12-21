@@ -216,3 +216,33 @@ it('restarts offsets after clear() and close()', async () => {
     ])
   }
 })
+
+it('starts from the grammar state in the options', async () => {
+  const highlighter = await createHighlighter({
+    langs: ['ts'],
+    themes: ['vitesse-light'],
+  })
+  // The template string is still open where the streamed code starts
+  const grammarState = highlighter.getLastGrammarState('const a = `x', { lang: 'ts', theme: 'vitesse-light' })
+  const options: ShikiStreamTokenizerOptions = {
+    highlighter,
+    lang: 'ts',
+    theme: 'vitesse-light',
+    grammarState,
+  }
+  const code = 'still open` + 1\nconst b = 2'
+
+  for (const size of [1, 7, code.length])
+    expectSameTokens(options, code, await tokenizeInChunks(options, code, size))
+
+  // `clear()` and `close()` go back to the initial state, not to the start of the grammar
+  const streamer = new ShikiStreamTokenizer(options)
+  await streamer.enqueue('a\nb')
+  streamer.close()
+  streamer.clear()
+  await streamer.enqueue(code)
+  expectSameTokens(options, code, [
+    ...streamer.tokensStable,
+    ...streamer.close().stable,
+  ])
+})
