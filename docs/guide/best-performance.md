@@ -98,10 +98,15 @@ For browser bundlers such as Vite and webpack 5, create a module worker with the
 
 ```ts
 // shiki-worker.ts
-import { createHighlighterCore, type HighlighterCore } from 'shiki/core'
+import type { HighlighterCore } from 'shiki/core'
+import { createHighlighterCore } from 'shiki/core'
 import { createJavaScriptRegexEngine } from 'shiki/engine/javascript'
 
-type HighlightRequest = { id: number, code: string, lang: string }
+interface HighlightRequest {
+  id: number
+  code: string
+  lang: string
+}
 
 let highlighter: Promise<HighlighterCore> | undefined
 
@@ -113,10 +118,10 @@ function getHighlighter() {
   }))
 }
 
-self.onmessage = async (event: MessageEvent<HighlightRequest>) => {
+globalThis.onmessage = async (event: MessageEvent<HighlightRequest>) => {
   const { id, code, lang } = event.data
   const instance = await getHighlighter()
-  self.postMessage({
+  globalThis.postMessage({
     id,
     html: instance.codeToHtml(code, { lang, theme: 'github-dark' })
   })
@@ -127,7 +132,10 @@ The main thread can match each response to its request by ID, so multiple highli
 
 ```ts
 // main.ts
-type HighlightResponse = { id: number, html: string }
+interface HighlightResponse {
+  id: number
+  html: string
+}
 
 const worker = new Worker(new URL('./shiki-worker.ts', import.meta.url), { type: 'module' })
 const pending = new Map<number, (html: string) => void>()
@@ -147,4 +155,4 @@ export function highlight(code: string, lang: string): Promise<string> {
 }
 ```
 
-The example loads only TypeScript and the GitHub Dark theme. Add imports for any other languages and themes you use. The JavaScript regex engine avoids loading the Oniguruma WebAssembly binary, which can reduce worker startup and bundle size; see [RegExp Engines](/guide/regex-engines) for its compatibility trade-offs. If TypeScript reports that `self` is unknown, include `webworker` in the TypeScript `lib` option for the worker's configuration.
+The example loads only TypeScript and the GitHub Dark theme. Add imports for any other languages and themes you use. The JavaScript regex engine avoids loading the Oniguruma WebAssembly binary, which can reduce worker startup and bundle size; see [RegExp Engines](/guide/regex-engines) for its compatibility trade-offs. If TypeScript reports that `onmessage` or `postMessage` is unknown on `globalThis`, include `webworker` in the TypeScript `lib` option for the worker's configuration.
