@@ -362,3 +362,72 @@ it('lazy loading error handling throws when no fallback or onError', async () =>
       .process(markdown),
   ).rejects.toThrow()
 })
+
+it('unwraps Root nodes from highlighted HAST output (#1033)', async () => {
+  using highlighter = await createHighlighter({
+    themes: ['vitesse-light'],
+    langs: ['javascript'],
+  })
+
+  const processor = unified()
+    .use(remarkParse)
+    .use(remarkRehype)
+    .use(rehypeShikiFromHighlighter, highlighter, {
+      theme: 'vitesse-light',
+      inline: 'tailing-curly-colon',
+    })
+
+  const markdown = '```js\nconst a = 1\n```\n\nInline `const b = 2{:js}` code'
+  const tree = await processor.run(processor.parse(markdown)) as Root
+
+  const rootNodes: unknown[] = []
+  visit(tree, 'root', (node) => {
+    rootNodes.push(node)
+  })
+
+  expect(rootNodes).toHaveLength(1)
+  expect(rootNodes[0]).toBe(tree)
+  expect(tree.children[0]).toMatchObject({
+    type: 'element',
+    tagName: 'pre',
+  })
+})
+
+it('unwraps Root nodes cleanly with lazy loading and multiple children', async () => {
+  using highlighter = await createHighlighter({
+    themes: ['vitesse-light'],
+    langs: [],
+  })
+
+  const processor = unified()
+    .use(remarkParse)
+    .use(remarkRehype)
+    .use(rehypeShikiFromHighlighter, highlighter, {
+      lazy: true,
+      theme: 'vitesse-light',
+      transformers: [
+        {
+          root(node) {
+            node.children.unshift({
+              type: 'element',
+              tagName: 'div',
+              properties: { class: 'wrapper-header' },
+              children: [],
+            })
+          },
+        },
+      ],
+    })
+
+  const markdown = '```js\nconst a = 1\n```\n\n```ts\nconst b: number = 2\n```'
+  const tree = await processor.run(processor.parse(markdown)) as Root
+
+  const rootNodes: unknown[] = []
+  visit(tree, 'root', (node) => {
+    rootNodes.push(node)
+  })
+
+  expect(rootNodes).toHaveLength(1)
+  const elements = tree.children.filter(c => c.type === 'element')
+  expect(elements.map(e => e.tagName)).toEqual(['div', 'pre', 'div', 'pre'])
+})
