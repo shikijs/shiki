@@ -1,6 +1,7 @@
 import type { MarkdownItAsync } from 'markdown-it-async'
 import type { CodeToHastOptions, ShikiTransformer } from 'shiki'
 import type { MarkdownItShikiSetupOptions } from './core'
+import { blockClassTransformer, trackFenceToken } from './common'
 
 export type { MarkdownItShikiExtraOptions, MarkdownItShikiSetupOptions } from './common'
 
@@ -14,6 +15,8 @@ export function setupMarkdownWithCodeToHtml(
     trimEndingNewline = true,
     defaultLanguage = 'text',
   } = options
+
+  const getFenceToken = trackFenceToken(markdownit)
 
   markdownit.options.highlight = async (code, lang = 'text', attrs) => {
     if (lang === '') {
@@ -32,12 +35,7 @@ export function setupMarkdownWithCodeToHtml(
 
     const builtInTransformer: ShikiTransformer[] = []
 
-    builtInTransformer.push({
-      name: '@shikijs/markdown-it:block-class',
-      code(node) {
-        node.properties.class = `language-${lang}`
-      },
-    })
+    builtInTransformer.push(blockClassTransformer(lang, getFenceToken()))
 
     if (trimEndingNewline) {
       if (code.endsWith('\n'))

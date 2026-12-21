@@ -1,8 +1,8 @@
 import type { ShikiTransformer } from '@shikijs/types'
-import type { MatchAlgorithmOptions } from '../shared/notation-transformer'
+import type { NotationTransformerOptions } from '../shared/notation-transformer'
 import { transformerNotationMap } from './notation-map'
 
-export interface TransformerNotationErrorLevelOptions extends MatchAlgorithmOptions {
+export interface TransformerNotationErrorLevelOptions extends NotationTransformerOptions {
   classMap?: Record<string, string | string[]>
   /**
    * Class added to the <pre> element when the current code has diff
@@ -36,6 +36,7 @@ export function transformerNotationErrorLevel(
       classActivePre,
       classActiveCode,
       matchAlgorithm: options.matchAlgorithm,
+      removeEmptyLines: options.removeEmptyLines,
     },
     '@shikijs/transformers:notation-error-level',
   )

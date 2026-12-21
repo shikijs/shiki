@@ -18,6 +18,7 @@ const RE_DECORATIONS_META = /^\/\/ @decorations:(.*)\n/
 const GUIDES = [
   { text: 'Getting Started', link: '/guide/' },
   { text: 'Installation & Usage', link: '/guide/install' },
+  { text: 'Comparison', link: '/guide/comparison' },
   { text: 'Bundles', link: '/guide/bundles' },
   { text: 'Dual Themes', link: '/guide/dual-themes' },
   { text: 'Shorthands', link: '/guide/shorthands' },
@@ -52,6 +53,8 @@ const INTEGRATIONS = [
   { text: 'Astro', link: '/packages/astro' },
   { text: 'Common Transformers', link: '/packages/transformers' },
   { text: 'Colorized Brackets', link: '/packages/colorized-brackets' },
+  { text: 'Magic Move', link: '/packages/magic-move' },
+  { text: 'Stream', link: '/packages/stream' },
   { text: 'Codegen', link: '/packages/codegen' },
   { text: 'CLI', link: '/packages/cli' },
 ] as const satisfies (DefaultTheme.NavItemWithLink | DefaultTheme.SidebarItem)[]
@@ -232,14 +235,41 @@ export default withTwoslashInlineCache(withMermaid(defineConfig({
   },
 
   head: [
-    ['meta', { name: 'theme-color', content: '#ffffff' }],
-    ['link', { rel: 'icon', href: '/logo.svg', type: 'image/svg+xml' }],
-    ['meta', { name: 'author', content: 'Pine Wu, Anthony Fu' }],
-    ['meta', { property: 'og:title', content: 'Shiki' }],
-    ['meta', { property: 'og:image', content: 'https://shiki.style/og.png' }],
-    ['meta', { property: 'og:description', content: 'A beautiful yet powerful syntax highlighter' }],
-    ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
-    ['meta', { name: 'twitter:image', content: 'https://shiki.style/og.png' }],
-    ['meta', { name: 'viewport', content: 'width=device-width, initial-scale=1.0, viewport-fit=cover' }],
+    [
+      'meta',
+      { name: 'theme-color', content: '#ffffff' },
+    ],
+    [
+      'link',
+      { rel: 'icon', href: '/logo.svg', type: 'image/svg+xml' },
+    ],
+    [
+      'meta',
+      { name: 'author', content: 'Pine Wu, Anthony Fu' },
+    ],
+    [
+      'meta',
+      { property: 'og:title', content: 'Shiki' },
+    ],
+    [
+      'meta',
+      { property: 'og:image', content: 'https://shiki.style/og.png' },
+    ],
+    [
+      'meta',
+      { property: 'og:description', content: 'A beautiful yet powerful syntax highlighter' },
+    ],
+    [
+      'meta',
+      { name: 'twitter:card', content: 'summary_large_image' },
+    ],
+    [
+      'meta',
+      { name: 'twitter:image', content: 'https://shiki.style/og.png' },
+    ],
+    [
+      'meta',
+      { name: 'viewport', content: 'width=device-width, initial-scale=1.0, viewport-fit=cover' },
+    ],
   ],
 })))

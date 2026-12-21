@@ -1,4 +1,6 @@
 // @ts-check
+import { buffer } from 'node:stream/consumers'
+import { createGzip } from 'node:zlib'
 import commonjs from '@rollup/plugin-commonjs'
 import json from '@rollup/plugin-json'
 import { nodeResolve } from '@rollup/plugin-node-resolve'
@@ -75,15 +77,23 @@ export default defineConfig([
 ])
 
 /**
- * @returns {import('rollup').Plugin} Plugin
+ * @returns {import('rollup').Plugin & { enforce?: 'pre' | 'post' }} Plugin
  */
 export function wasmPlugin() {
   return {
     name: 'wasm',
+    // Vite 8+ ships a built-in plugin that also intercepts bare `.wasm`
+    // imports (previously only `.wasm?init` was handled) and tries to
+    // instantiate them as real WebAssembly ESM modules, which fails for
+    // vscode-oniguruma's `onig.wasm` since it imports from a synthetic
+    // `env` module. Running this plugin with `enforce: 'pre'` makes Vite
+    // resolve our inlined-ArrayBuffer version first. Rollup ignores the
+    // unknown `enforce` field, so this is a no-op for the actual build.
+    enforce: 'pre',
     async load(id) {
       if (!id.endsWith('.wasm'))
         return
-      const binary = await fs.readFile(id)
+      const binary = await buffer(fs.createReadStream(id).pipe(createGzip()))
       const base64 = binary.toString('base64')
       return `export default Uint8Array.from(atob(${JSON.stringify(base64)}), c => c.charCodeAt(0))`
     },

@@ -2,16 +2,20 @@ import type { ShikiTransformer, TransformerOptions } from '@shikijs/types'
 import { transformerDecorations } from '../transformer-decorations'
 
 const builtInTransformers: ShikiTransformer[] = [
-  /* @__PURE__ */ transformerDecorations(),
+  /* @__PURE__ */
+  transformerDecorations(),
 ]
 
 export function getTransformers(options: TransformerOptions): ShikiTransformer[] {
-  const transformers = sortTransformersByEnforcement(options.transformers || [])
+  const userTransformers = options.transformers
+  if (!userTransformers || userTransformers.length === 0)
+    return builtInTransformers
+  const transformers = sortTransformersByEnforcement(userTransformers)
   return [
     ...transformers.pre,
+    ...builtInTransformers,
     ...transformers.normal,
     ...transformers.post,
-    ...builtInTransformers,
   ]
 }
 

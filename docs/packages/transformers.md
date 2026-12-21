@@ -100,6 +100,22 @@ console.log('highlighted') // [!code hl]
 console.log('not highlighted')
 ```
 
+### `removeEmptyLines`
+
+By default (`removeEmptyLines: true`), a comment-only line containing a notation is removed once the notation is stripped. Set `removeEmptyLines: false` on any notation transformer to keep those lines as empty `<span class="line">` elements and apply the notation to the empty line itself (for example, to mark an added blank line in a diff). When `removeEmptyLines` is `false`, the kept empty line also counts as the first line of multi-line ranges such as `// [!code highlight:2]`:
+
+```ts
+const html = await codeToHtml(code, {
+  lang: 'ts',
+  theme: 'nord',
+  transformers: [
+    transformerNotationDiff({
+      removeEmptyLines: false,
+    }),
+  ],
+})
+```
+
 ## Transformers
 
 ### `transformerNotationDiff`
@@ -180,6 +196,7 @@ You can also highlight multiple lines with a single comment:
 // [\!code highlight:3]
 console.log('Highlighted')
 console.log('Highlighted')
+console.log('Highlighted')
 console.log('Not highlighted')
 ```
 
@@ -195,6 +212,7 @@ Renders:
 
 ```ts
 // [!code highlight:3]
+console.log('Highlighted')
 console.log('Highlighted')
 console.log('Highlighted')
 console.log('Not highlighted')
@@ -281,6 +299,7 @@ You can also focus multiple lines with a single comment:
 // [\!code focus:3]
 console.log('Focused')
 console.log('Focused')
+console.log('Focused')
 console.log('Not focused')
 ```
 ````
@@ -289,6 +308,7 @@ Renders:
 
 ```ts
 // [!code focus:3]
+console.log('Focused')
 console.log('Focused')
 console.log('Focused')
 console.log('Not focused')
@@ -404,6 +424,37 @@ pre.shiki .indent::before {
 ```
 
 :::
+
+---
+
+### `transformerRenderLineNumber`
+
+Render line numbers as individual spans, with class `line-number`.
+
+```ts
+import { transformerRenderLineNumber } from '@shikijs/transformers'
+
+const html = await codeToHtml(code, {
+  transformers: [
+    transformerRenderLineNumber(),
+  ],
+})
+```
+
+Options:
+
+- `start`: Start number. Default `1`.
+- `classLineNumber`: Class for line number. Default `'line-number'`.
+
+With some additional CSS rules, you can make it look like this:
+
+```css
+pre.shiki .line-number {
+  user-select: none;
+  opacity: 0.5;
+  margin-right: 1em;
+}
+```
 
 ---
 

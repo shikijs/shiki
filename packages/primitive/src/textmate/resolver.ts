@@ -40,7 +40,8 @@ export class Resolver implements RegistryOptions {
       l.injectTo.forEach((i) => {
         if (!this._injections.get(i))
           this._injections.set(i, [])
-        this._injections.get(i)!.push(l.scopeName)
+        if (!this._injections.get(i)!.includes(l.scopeName))
+          this._injections.get(i)!.push(l.scopeName)
       })
     }
   }
@@ -50,7 +51,10 @@ export class Resolver implements RegistryOptions {
     let injections: string[] = []
     for (let i = 1; i <= scopeParts.length; i++) {
       const subScopeName = scopeParts.slice(0, i).join('.')
-      injections = [...injections, ...(this._injections.get(subScopeName) || [])]
+      injections = [
+        ...injections,
+        ...(this._injections.get(subScopeName) || []),
+      ]
     }
     return injections
   }
