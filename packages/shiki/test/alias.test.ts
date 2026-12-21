@@ -58,4 +58,14 @@ it('setLangAlias', async () => {
   expect(highlighter.resolveLangAlias('myts')).toBe('myts')
   expect(highlighter.getLoadedLanguages()).not.toContain('myts')
   expect(() => highlighter.getLanguage('myts')).toThrow(/not found/)
+
+  // Built-in grammar aliases stay separate from user aliases
+  expect(highlighter.resolveLangAlias('ts')).toBe('ts')
+  highlighter.setLangAlias('myshortts', 'ts')
+  expect(highlighter.getLanguage('myshortts').name).toBe('typescript')
+  highlighter.setLangAlias('ts', 'javascript')
+  expect(highlighter.resolveLangAlias('ts')).toBe('javascript')
+  highlighter.setLangAlias('ts', null)
+  expect(highlighter.resolveLangAlias('ts')).toBe('ts')
+  expect(highlighter.getLanguage('ts').name).toBe('typescript')
 })

@@ -21,6 +21,7 @@ export class Registry extends TextMateRegistry {
   private _loadedThemesCache: string[] | null = null
   private _loadedLanguagesCache: string[] | null = null
   private _alias: Record<string, string>
+  private _grammarAlias: Record<string, string> = {}
 
   constructor(
     private _resolver: Resolver,
@@ -90,6 +91,7 @@ export class Registry extends TextMateRegistry {
 
   public getGrammar(name: string): Grammar | undefined {
     name = this.resolveLangAlias(name)
+    name = resolveLangAlias(name, this._grammarAlias)
     return this._resolvedGrammars.get(name)
   }
 
@@ -117,7 +119,7 @@ export class Registry extends TextMateRegistry {
     this._resolvedGrammars.set(lang.name, g)
     if (lang.aliases) {
       lang.aliases.forEach((alias) => {
-        this._alias[alias] = lang.name
+        this._grammarAlias[alias] = lang.name
       })
     }
     // Reset cache
@@ -204,6 +206,7 @@ export class Registry extends TextMateRegistry {
         ...new Set([
           ...this._resolvedGrammars.keys(),
           ...Object.keys(this._alias),
+          ...Object.keys(this._grammarAlias),
         ]),
       ]
     }
