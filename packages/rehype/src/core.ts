@@ -15,7 +15,7 @@ export * from './types'
 const languagePrefix = 'language-'
 
 function rehypeShikiFromHighlighter(
-  highlighter: HighlighterGeneric<any, any>,
+  highlighter: Pick<HighlighterGeneric<any, any>, 'codeToHast' | 'getLoadedLanguages' | 'loadLanguage'>,
   options: RehypeShikiCoreOptions,
 ): Transformer<Root, Root> {
   const {
@@ -25,6 +25,7 @@ function rehypeShikiFromHighlighter(
     defaultLanguage,
     fallbackLanguage,
     onError,
+    onFallback,
     stripEndNewline = true,
     inline = false,
     lazy = false,
@@ -37,7 +38,7 @@ function rehypeShikiFromHighlighter(
     metaString: string = '',
     meta: Record<string, unknown> = {},
   ): Root | undefined {
-    const cacheKey = `${lang}:${metaString}:${code}`
+    const cacheKey = JSON.stringify([lang, metaString, code])
     const cachedValue = cache?.get(cacheKey)
 
     if (cachedValue) {
@@ -123,13 +124,16 @@ function rehypeShikiFromHighlighter(
         lang = parsed.lang
       }
       else if (fallbackLanguage) {
+        onFallback?.({ requestedLanguage: parsed.lang, fallbackLanguage })
         lang = fallbackLanguage
       }
 
       if (!lang)
         return
 
-      const meta = parsed.meta ? parseMetaString?.(parsed.meta, node, tree) : undefined
+      const meta = parsed.meta
+        ? parseMetaString?.(parsed.meta, node, tree)
+        : undefined
 
       const processNode = (targetLang: string): void => {
         const fragment = highlight(targetLang, parsed.code, parsed.meta, meta ?? {})
@@ -154,6 +158,7 @@ function rehypeShikiFromHighlighter(
               .then(() => processNode(lang))
               .catch((error) => {
                 if (fallbackLanguage) {
+                  onFallback?.({ requestedLanguage: lang, fallbackLanguage })
                   processNode(fallbackLanguage)
                 }
                 else if (onError) {
@@ -166,11 +171,16 @@ function rehypeShikiFromHighlighter(
           )
         }
         catch (error) {
-          if (fallbackLanguage)
+          if (fallbackLanguage) {
+            onFallback?.({ requestedLanguage: lang, fallbackLanguage })
             return processNode(fallbackLanguage)
-          else if (onError)
+          }
+          else if (onError) {
             onError(error)
-          else throw error
+          }
+          else {
+            throw error
+          }
         }
       }
       else {
