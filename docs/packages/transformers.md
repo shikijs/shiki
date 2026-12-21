@@ -142,6 +142,8 @@ console.log('goodbye')
 - `// [!code --]` outputs: `<span class="line diff remove">`
 - The outer `<pre>` tag is modified: `<pre class="has-diff">`
 
+Multi-line diffs also support `:N` line counts and `:start` / `:end` range blocks (for example `// [!code ++:start]` ... `// [!code ++:end]` or `// [!code --:start]` ... `// [!code --:end]`).
+
 ::: details HTML Output
 
 ```html
@@ -224,6 +226,20 @@ console.log('Not highlighted')
 console.log('Highlighted')
 console.log('Not highlighted')
 ```
+
+Or wrap a block with `:start` and `:end` (supported by all line-notation transformers: `transformerNotationHighlight`, `transformerNotationDiff`, `transformerNotationFocus`, `transformerNotationErrorLevel`, and `transformerNotationMap`):
+
+````md
+```ts
+// [\!code highlight:start]
+console.log('Highlighted')
+console.log('Highlighted')
+// [\!code highlight:end]
+console.log('Not highlighted')
+```
+````
+
+`:start` and `:end` work as standalone comments or inline trailing comments (inclusive), support nested and interleaved blocks, apply an unclosed `:start` through the end of the code block, and strip stray `:end` comments without adding classes.
 
 ---
 
