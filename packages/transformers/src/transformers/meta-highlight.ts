@@ -1,6 +1,7 @@
 import type { ShikiTransformer } from '@shikijs/types'
+import { parseMetaLineRanges } from '../shared/utils'
 
-const RE_HIGHLIGHT_LINES = /\{([\d,-]+)\}/
+const RE_HIGHLIGHT_LINES = /(?<=^|\s)\{([\d,-]+)\}/
 
 export function parseMetaHighlightString(meta: string): number[] | null {
   if (!meta)
@@ -10,16 +11,7 @@ export function parseMetaHighlightString(meta: string): number[] | null {
   if (!match)
     return null
 
-  const lines = match[1]
-    .split(',')
-    .flatMap((v) => {
-      const range = v.split('-').map(n => Number.parseInt(n, 10))
-      return range.length === 1
-        ? [range[0]]
-        : Array.from({ length: range[1] - range[0] + 1 }, (_, i) => range[0] + i)
-    })
-
-  return lines
+  return parseMetaLineRanges(match[1])
 }
 
 export interface TransformerMetaHighlightOptions {
@@ -35,6 +27,14 @@ export interface TransformerMetaHighlightOptions {
    * @default false
    */
   zeroIndexed?: boolean
+  /**
+   * Class added to the `<pre>` element when the current code has highlighted lines
+   */
+  classActivePre?: string
+  /**
+   * Class added to the `<code>` element when the current code has highlighted lines
+   */
+  classActiveCode?: string
 }
 
 const symbol = Symbol('highlighted-lines')
@@ -45,7 +45,12 @@ const symbol = Symbol('highlighted-lines')
 export function transformerMetaHighlight(
   options: TransformerMetaHighlightOptions = {},
 ): ShikiTransformer {
-  const { className = 'highlighted', zeroIndexed = false } = options
+  const {
+    className = 'highlighted',
+    zeroIndexed = false,
+    classActivePre,
+    classActiveCode,
+  } = options
 
   return {
     name: '@shikijs/transformers:meta-highlight',
@@ -61,8 +66,13 @@ export function transformerMetaHighlight(
         ? lineNumber - 1
         : lineNumber
 
-      if (highlightedLines.includes(effectiveLine))
+      if (highlightedLines.includes(effectiveLine)) {
         this.addClassToHast(node, className)
+        if (classActivePre)
+          this.addClassToHast(this.pre, classActivePre)
+        if (classActiveCode)
+          this.addClassToHast(this.code, classActiveCode)
+      }
 
       return node
     },
