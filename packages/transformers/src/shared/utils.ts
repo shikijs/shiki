@@ -73,3 +73,25 @@ export function splitSpaces(
     ...parts.slice(parts.length - rightCount),
   ]
 }
+
+export function parseMetaLineRanges(raw: string): number[] {
+  return raw
+    .split(',')
+    .flatMap((v) => {
+      const parts = v.split('-')
+      if (parts.length === 1) {
+        const n = Number.parseInt(parts[0], 10)
+        return Number.isNaN(n)
+          ? []
+          : [n]
+      }
+      if (parts.length === 2) {
+        const start = Number.parseInt(parts[0], 10)
+        const end = Number.parseInt(parts[1], 10)
+        if (Number.isNaN(start) || Number.isNaN(end) || end < start)
+          return []
+        return Array.from({ length: end - start + 1 }, (_, i) => start + i)
+      }
+      return []
+    })
+}

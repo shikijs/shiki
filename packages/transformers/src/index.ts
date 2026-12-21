@@ -1,8 +1,12 @@
 export { createCommentNotationTransformer } from './shared/notation-transformer'
 
 export * from './transformers/compact-line-options'
+export * from './transformers/meta-diff'
+export * from './transformers/meta-error-level'
+export * from './transformers/meta-focus'
 export * from './transformers/meta-highlight'
 export * from './transformers/meta-highlight-word'
+export * from './transformers/meta-map'
 export * from './transformers/notation-diff'
 export * from './transformers/notation-error-level'
 export * from './transformers/notation-focus'

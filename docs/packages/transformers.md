@@ -482,6 +482,108 @@ console.log('4')
 
 - Outputs: `<span class="line highlighted">` for included lines.
 
+Options:
+
+- `className`: Class for highlighted lines. Default `'highlighted'`.
+- `zeroIndexed`: Interpret line numbers as 0-indexed. Default `false`.
+- `classActivePre`: Class added to `<pre>` when highlighted lines are matched. Default `undefined`.
+- `classActiveCode`: Class added to `<code>` when highlighted lines are matched. Default `undefined`.
+
+---
+
+### `transformerMetaMap`
+
+Parse `key={1,3-5}` line ranges from the [meta string](/guide/transformers#meta) and apply mapped classes to matching lines. Useful for custom annotations or languages without comment syntax (e.g. `json`, `txt`).
+
+```ts
+import { transformerMetaMap } from '@shikijs/transformers'
+
+const html = await codeToHtml(code, {
+  lang: 'json',
+  theme: 'nord',
+  meta: { __raw: 'note={1,3-4}' },
+  transformers: [
+    transformerMetaMap({
+      classMap: {
+        note: ['highlighted', 'note'],
+      },
+      classActivePre: 'has-notes',
+    }),
+  ],
+})
+```
+
+Options:
+
+- `classMap`: Map of meta keys to CSS class name(s) (`Record<string, string | string[]>`).
+- `classActivePre`: Class added to `<pre>` when at least one line is matched.
+- `classActiveCode`: Class added to `<code>` when at least one line is matched.
+- `zeroIndexed`: Interpret line numbers as 0-indexed. Default `false`.
+
+---
+
+### `transformerMetaDiff`
+
+Use `add={1,3-5}` and `remove={2}` in the [meta string](/guide/transformers#meta) to mark added and removed lines.
+
+````md
+```ts add={2} remove={1}
+console.log('hewwo')
+console.log('hello')
+console.log('goodbye')
+```
+````
+
+- Outputs: `<span class="line diff add">` for added lines.
+- Outputs: `<span class="line diff remove">` for removed lines.
+- The outer `<pre>` tag is modified: `<pre class="has-diff">`.
+
+Options: `classLineAdd`, `classLineRemove`, `classActivePre`, `classActiveCode`, `zeroIndexed`.
+
+---
+
+### `transformerMetaFocus`
+
+Use `focus={2}` in the [meta string](/guide/transformers#meta) to mark focused lines.
+
+````md
+```ts focus={2}
+console.log('Not focused')
+console.log('Focused')
+console.log('Not focused')
+```
+````
+
+- Outputs: `<span class="line focused">` for focused lines.
+- The outer `<pre>` tag is modified: `<pre class="has-focused">`.
+
+Options: `classActiveLine`, `classActivePre`, `classActiveCode`, `zeroIndexed`.
+
+---
+
+### `transformerMetaErrorLevel`
+
+Use `error={2-3}`, `warning={4}`, and `info={5}` in the [meta string](/guide/transformers#meta) to mark lines with error, warning, or info levels.
+
+````md
+```ts error={2-3} warning={4} info={5}
+console.log('No errors or warnings')
+console.error('Error')
+console.error('Error')
+console.warn('Warning')
+console.info('Info')
+```
+````
+
+- Outputs: `<span class="line highlighted error">` for errors.
+- Outputs: `<span class="line highlighted warning">` for warnings.
+- Outputs: `<span class="line highlighted info">` for info.
+- The outer `<pre>` tag is modified: `<pre class="has-highlighted">`.
+
+Options: `classMap`, `classActivePre`, `classActiveCode`, `zeroIndexed`.
+
+---
+
 ### `transformerMetaWordHighlight`
 
 Highlight words based on the meta string provided on the code snippet.
