@@ -64,18 +64,23 @@ describe('should', () => {
           "cts",
           "html",
           "html-derivative",
+          "jade",
           "javascript",
           "js",
           "json",
           "markdown-vue",
           "mjs",
           "mts",
+          "pug",
           "ts",
           "typescript",
           "vue",
           "vue-directives",
           "vue-interpolations",
+          "vue-pug-raw-text",
           "vue-sfc-style-variable-injection",
+          "vue-v-pre-html",
+          "vue-v-pre-pug",
         ]
       `)
   })

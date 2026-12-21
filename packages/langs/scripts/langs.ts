@@ -70,6 +70,16 @@ export const LANGS_LAZY_EMBEDDED_PARTIAL = {
     'stylus',
     'less',
   ],
+  // Break circular dependency: elixir -> elixir-heex -> heex -> elixir
+  'elixir': [
+    'elixir-heex',
+  ],
+  'heex': [
+    'sass',
+    'scss',
+    'less',
+    'stylus',
+  ],
 } as Record<string, string[]>
 
 export async function loadLangs() {

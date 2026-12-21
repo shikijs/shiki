@@ -8,6 +8,11 @@ export const bundledLanguagesInfo: BundledLanguageInfo[] = [
     'import': (() => import('@shikijs/langs/abap')) as DynamicImportLanguageRegistration
   },
   {
+    'id': 'abnf',
+    'name': 'ABNF',
+    'import': (() => import('@shikijs/langs/abnf')) as DynamicImportLanguageRegistration
+  },
+  {
     'id': 'actionscript-3',
     'name': 'ActionScript',
     'aliases': [
@@ -22,6 +27,11 @@ export const bundledLanguagesInfo: BundledLanguageInfo[] = [
     'import': (() => import('@shikijs/langs/ada')) as DynamicImportLanguageRegistration
   },
   {
+    'id': 'agda',
+    'name': 'Agda',
+    'import': (() => import('@shikijs/langs/agda')) as DynamicImportLanguageRegistration
+  },
+  {
     'id': 'ahk',
     'name': 'AutoHotkey',
     'aliases': [
@@ -33,6 +43,11 @@ export const bundledLanguagesInfo: BundledLanguageInfo[] = [
     'id': 'ahk2',
     'name': 'AutoHotkey2',
     'import': (() => import('@shikijs/langs/ahk2')) as DynamicImportLanguageRegistration
+  },
+  {
+    'id': 'al',
+    'name': 'AL',
+    'import': (() => import('@shikijs/langs/al')) as DynamicImportLanguageRegistration
   },
   {
     'id': 'angular-html',
@@ -96,6 +111,11 @@ export const bundledLanguagesInfo: BundledLanguageInfo[] = [
     'id': 'ballerina',
     'name': 'Ballerina',
     'import': (() => import('@shikijs/langs/ballerina')) as DynamicImportLanguageRegistration
+  },
+  {
+    'id': 'baml',
+    'name': 'BAML',
+    'import': (() => import('@shikijs/langs/baml')) as DynamicImportLanguageRegistration
   },
   {
     'id': 'bat',
@@ -289,6 +309,14 @@ export const bundledLanguagesInfo: BundledLanguageInfo[] = [
     'import': (() => import('@shikijs/langs/d')) as DynamicImportLanguageRegistration
   },
   {
+    'id': 'd2',
+    'name': 'D2',
+    'aliases': [
+      'd2lang'
+    ],
+    'import': (() => import('@shikijs/langs/d2')) as DynamicImportLanguageRegistration
+  },
+  {
     'id': 'dart',
     'name': 'Dart',
     'import': (() => import('@shikijs/langs/dart')) as DynamicImportLanguageRegistration
@@ -348,6 +376,14 @@ export const bundledLanguagesInfo: BundledLanguageInfo[] = [
       'elisp'
     ],
     'import': (() => import('@shikijs/langs/emacs-lisp')) as DynamicImportLanguageRegistration
+  },
+  {
+    'id': 'env-spec',
+    'name': '@env-spec',
+    'aliases': [
+      'varlock'
+    ],
+    'import': (() => import('@shikijs/langs/env-spec')) as DynamicImportLanguageRegistration
   },
   {
     'id': 'erb',
@@ -544,6 +580,11 @@ export const bundledLanguagesInfo: BundledLanguageInfo[] = [
     'import': (() => import('@shikijs/langs/hcl')) as DynamicImportLanguageRegistration
   },
   {
+    'id': 'heex',
+    'name': 'HEEx',
+    'import': (() => import('@shikijs/langs/heex')) as DynamicImportLanguageRegistration
+  },
+  {
     'id': 'hjson',
     'name': 'Hjson',
     'import': (() => import('@shikijs/langs/hjson')) as DynamicImportLanguageRegistration
@@ -597,6 +638,11 @@ export const bundledLanguagesInfo: BundledLanguageInfo[] = [
     'import': (() => import('@shikijs/langs/ini')) as DynamicImportLanguageRegistration
   },
   {
+    'id': 'janet',
+    'name': 'Janet',
+    'import': (() => import('@shikijs/langs/janet')) as DynamicImportLanguageRegistration
+  },
+  {
     'id': 'java',
     'name': 'Java',
     'import': (() => import('@shikijs/langs/java')) as DynamicImportLanguageRegistration
@@ -620,6 +666,11 @@ export const bundledLanguagesInfo: BundledLanguageInfo[] = [
     'id': 'jison',
     'name': 'Jison',
     'import': (() => import('@shikijs/langs/jison')) as DynamicImportLanguageRegistration
+  },
+  {
+    'id': 'jq',
+    'name': 'jq',
+    'import': (() => import('@shikijs/langs/jq')) as DynamicImportLanguageRegistration
   },
   {
     'id': 'json',
@@ -744,6 +795,14 @@ export const bundledLanguagesInfo: BundledLanguageInfo[] = [
     'id': 'luau',
     'name': 'Luau',
     'import': (() => import('@shikijs/langs/luau')) as DynamicImportLanguageRegistration
+  },
+  {
+    'id': 'macaulay2',
+    'name': 'Macaulay2',
+    'aliases': [
+      'm2'
+    ],
+    'import': (() => import('@shikijs/langs/macaulay2')) as DynamicImportLanguageRegistration
   },
   {
     'id': 'make',
@@ -1069,6 +1128,19 @@ export const bundledLanguagesInfo: BundledLanguageInfo[] = [
     'import': (() => import('@shikijs/langs/rel')) as DynamicImportLanguageRegistration
   },
   {
+    'id': 'rescript',
+    'name': 'ReScript',
+    'aliases': [
+      'res'
+    ],
+    'import': (() => import('@shikijs/langs/rescript')) as DynamicImportLanguageRegistration
+  },
+  {
+    'id': 'rhai',
+    'name': 'Rhai',
+    'import': (() => import('@shikijs/langs/rhai')) as DynamicImportLanguageRegistration
+  },
+  {
     'id': 'riscv',
     'name': 'RISC-V',
     'import': (() => import('@shikijs/langs/riscv')) as DynamicImportLanguageRegistration
@@ -1082,6 +1154,15 @@ export const bundledLanguagesInfo: BundledLanguageInfo[] = [
     'id': 'rosmsg',
     'name': 'ROS Interface',
     'import': (() => import('@shikijs/langs/rosmsg')) as DynamicImportLanguageRegistration
+  },
+  {
+    'id': 'routeros',
+    'name': 'RouterOS Script',
+    'aliases': [
+      'rsc',
+      'mikrotik'
+    ],
+    'import': (() => import('@shikijs/langs/routeros')) as DynamicImportLanguageRegistration
   },
   {
     'id': 'rst',
@@ -1165,6 +1246,11 @@ export const bundledLanguagesInfo: BundledLanguageInfo[] = [
     'import': (() => import('@shikijs/langs/shellsession')) as DynamicImportLanguageRegistration
   },
   {
+    'id': 'slim',
+    'name': 'Slim',
+    'import': (() => import('@shikijs/langs/slim')) as DynamicImportLanguageRegistration
+  },
+  {
     'id': 'smalltalk',
     'name': 'GNU Smalltalk',
     'import': (() => import('@shikijs/langs/smalltalk')) as DynamicImportLanguageRegistration
@@ -1244,6 +1330,10 @@ export const bundledLanguagesInfo: BundledLanguageInfo[] = [
   {
     'id': 'system-verilog',
     'name': 'SystemVerilog',
+    'aliases': [
+      'sv',
+      'systemverilog'
+    ],
     'import': (() => import('@shikijs/langs/system-verilog')) as DynamicImportLanguageRegistration
   },
   {
@@ -1300,6 +1390,11 @@ export const bundledLanguagesInfo: BundledLanguageInfo[] = [
       'lit'
     ],
     'import': (() => import('@shikijs/langs/ts-tags')) as DynamicImportLanguageRegistration
+  },
+  {
+    'id': 'tsrx',
+    'name': 'TSRX',
+    'import': (() => import('@shikijs/langs/tsrx')) as DynamicImportLanguageRegistration
   },
   {
     'id': 'tsv',
@@ -1366,6 +1461,16 @@ export const bundledLanguagesInfo: BundledLanguageInfo[] = [
     'id': 'verilog',
     'name': 'Verilog',
     'import': (() => import('@shikijs/langs/verilog')) as DynamicImportLanguageRegistration
+  },
+  {
+    'id': 'verse',
+    'name': 'Verse',
+    'import': (() => import('@shikijs/langs/verse')) as DynamicImportLanguageRegistration
+  },
+  {
+    'id': 'veryl',
+    'name': 'Veryl',
+    'import': (() => import('@shikijs/langs/veryl')) as DynamicImportLanguageRegistration
   },
   {
     'id': 'vhdl',
@@ -1482,13 +1587,16 @@ export type BundledLanguage =
   | '1c'
   | '1c-query'
   | 'abap'
+  | 'abnf'
   | 'actionscript'
   | 'actionscript-3'
   | 'ada'
   | 'adoc'
+  | 'agda'
   | 'ahk'
   | 'ahk1'
   | 'ahk2'
+  | 'al'
   | 'angular-html'
   | 'angular-ts'
   | 'apache'
@@ -1502,6 +1610,7 @@ export type BundledLanguage =
   | 'astro'
   | 'awk'
   | 'ballerina'
+  | 'baml'
   | 'bash'
   | 'bat'
   | 'batch'
@@ -1549,6 +1658,8 @@ export type BundledLanguage =
   | 'cue'
   | 'cypher'
   | 'd'
+  | 'd2'
+  | 'd2lang'
   | 'dart'
   | 'dax'
   | 'desktop'
@@ -1562,6 +1673,7 @@ export type BundledLanguage =
   | 'elixir'
   | 'elm'
   | 'emacs-lisp'
+  | 'env-spec'
   | 'erb'
   | 'erl'
   | 'erlang'
@@ -1610,6 +1722,7 @@ export type BundledLanguage =
   | 'haxe'
   | 'hbs'
   | 'hcl'
+  | 'heex'
   | 'hjson'
   | 'hlsl'
   | 'hs'
@@ -1622,11 +1735,13 @@ export type BundledLanguage =
   | 'imba'
   | 'ini'
   | 'jade'
+  | 'janet'
   | 'java'
   | 'javascript'
   | 'jinja'
   | 'jison'
   | 'jl'
+  | 'jq'
   | 'js'
   | 'json'
   | 'json5'
@@ -1656,6 +1771,8 @@ export type BundledLanguage =
   | 'logo'
   | 'lua'
   | 'luau'
+  | 'm2'
+  | 'macaulay2'
   | 'make'
   | 'makefile'
   | 'markdown'
@@ -1668,6 +1785,7 @@ export type BundledLanguage =
   | 'mdx'
   | 'mediawiki'
   | 'mermaid'
+  | 'mikrotik'
   | 'mips'
   | 'mipsasm'
   | 'mjs'
@@ -1734,10 +1852,15 @@ export type BundledLanguage =
   | 'regex'
   | 'regexp'
   | 'rel'
+  | 'res'
+  | 'rescript'
+  | 'rhai'
   | 'riscv'
   | 'ron'
   | 'rosmsg'
+  | 'routeros'
   | 'rs'
+  | 'rsc'
   | 'rst'
   | 'ruby'
   | 'ruby-signature'
@@ -1755,6 +1878,7 @@ export type BundledLanguage =
   | 'shell'
   | 'shellscript'
   | 'shellsession'
+  | 'slim'
   | 'smalltalk'
   | 'smithy'
   | 'solidity'
@@ -1769,10 +1893,12 @@ export type BundledLanguage =
   | 'stylus'
   | 'surql'
   | 'surrealql'
+  | 'sv'
   | 'svelte'
   | 'swift'
   | 'system-verilog'
   | 'systemd'
+  | 'systemverilog'
   | 'talon'
   | 'talonscript'
   | 'tasl'
@@ -1788,6 +1914,7 @@ export type BundledLanguage =
   | 'ts-tags'
   | 'tscn'
   | 'tsp'
+  | 'tsrx'
   | 'tsv'
   | 'tsx'
   | 'turtle'
@@ -1798,8 +1925,11 @@ export type BundledLanguage =
   | 'typst'
   | 'v'
   | 'vala'
+  | 'varlock'
   | 'vb'
   | 'verilog'
+  | 'verse'
+  | 'veryl'
   | 'vhdl'
   | 'vim'
   | 'viml'
