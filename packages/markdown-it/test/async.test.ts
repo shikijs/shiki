@@ -17,3 +17,21 @@ it('async', { timeout: 10_000 }, async () => {
 
   await expect(result).toMatchFileSnapshot('./fixtures/a.async.out.html')
 })
+
+it('async keeps attributes of the fence token', { timeout: 10_000 }, async () => {
+  // https://github.com/shikijs/shiki/issues/852
+  const md = MarkdownItAsync()
+  md.core.ruler.push('test-fence-attrs', (state) => {
+    for (const token of state.tokens) {
+      if (token.type === 'fence')
+        token.attrSet('data-filename', 'markdownit.js')
+    }
+  })
+  md.use(fromAsyncCodeToHtml(codeToHtml, {
+    theme: 'vitesse-light',
+  }))
+
+  const result = await md.renderAsync('```js\nconst a = 1\n```\n')
+
+  expect(result).toContain('<code class="language-js" data-filename="markdownit.js">')
+})
