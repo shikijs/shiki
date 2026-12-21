@@ -225,6 +225,35 @@ export class OnigString implements IOnigString {
 
     this._onigBinding = onigBinding
     this.content = str
+    const utf16Length = str.length
+
+    // Fast single-pass ASCII path: write directly into shared WASM buffer without UtfString/Uint8Array allocations
+    if (utf16Length < 10000 && !OnigString._sharedPtrInUse) {
+      if (!OnigString._sharedPtr)
+        OnigString._sharedPtr = onigBinding.omalloc(10000)
+
+      const ptr = OnigString._sharedPtr
+      const heap = onigBinding.HEAPU8
+      let isAscii = true
+      for (let i = 0; i < utf16Length; i++) {
+        const ch = str.charCodeAt(i)
+        if (ch > 0x7F) {
+          isAscii = false
+          break
+        }
+        heap[ptr + i] = ch
+      }
+      if (isAscii) {
+        OnigString._sharedPtrInUse = true
+        this.utf16Length = utf16Length
+        this.utf8Length = utf16Length
+        this.utf16OffsetToUtf8 = null
+        this.utf8OffsetToUtf16 = null
+        this.ptr = ptr
+        return
+      }
+    }
+
     const utfString = new UtfString(str)
     this.utf16Length = utfString.utf16Length
     this.utf8Length = utfString.utf8Length
@@ -279,30 +308,104 @@ export class OnigString implements IOnigString {
   }
 }
 
+/**
+ * If an Oniguruma pattern matches ONLY an exact literal string (no metacharacters, captures,
+ * flags, anchors, or quantifiers), return that literal string; otherwise return `null`.
+ */
+function extractOnigExactLiteral(pattern: string): string | null {
+  const len = pattern.length
+  if (len === 0)
+    return null
+  let out = ''
+  for (let i = 0; i < len; i++) {
+    const ch = pattern[i]
+    if (ch === '\\') {
+      if (i + 1 >= len)
+        return null
+      const next = pattern[++i]
+      // Only allow escaped ASCII punctuation/symbols (not regex classes/anchors like \d \s \w \b \A \G \p \x \u \1)
+      if ((next >= 'a' && next <= 'z') || (next >= 'A' && next <= 'Z') || (next >= '0' && next <= '9'))
+        return null
+      out += next
+    }
+    else if (
+      ch === '^' || ch === '$' || ch === '.' || ch === '*' || ch === '+' || ch === '?'
+      || ch === '(' || ch === ')' || ch === '[' || ch === ']' || ch === '{' || ch === '}' || ch === '|'
+    ) {
+      return null
+    }
+    else {
+      out += ch
+    }
+  }
+  return out
+}
+
 export class OnigScanner implements IOnigScanner {
   private readonly _onigBinding: IOnigBinding
   private readonly _ptr: Pointer
+  private readonly _indexMap: number[] | null
+  private readonly _exactLiterals: string[] | null
 
   constructor(patterns: string[]) {
     if (!onigBinding)
       throw new ShikiError('Must invoke loadWasm first.')
 
+    this._onigBinding = onigBinding
+
+    // Deduplicate identical pattern strings (a later duplicate can never beat an earlier one)
+    const uniquePatterns: string[] = []
+    const indexMap: number[] = []
+    const seen = new Set<string>()
+    let hasDuplicates = false
+    for (let i = 0, len = patterns.length; i < len; i++) {
+      const p = patterns[i]
+      if (seen.has(p)) {
+        hasDuplicates = true
+        continue
+      }
+      seen.add(p)
+      uniquePatterns.push(p)
+      indexMap.push(i)
+    }
+
+    // Fast path: if every pattern in the scanner is an exact literal, match in JS without WASM
+    const exactLiterals: string[] = []
+    let allExact = uniquePatterns.length > 0
+    for (let i = 0; i < uniquePatterns.length; i++) {
+      const lit = extractOnigExactLiteral(uniquePatterns[i])
+      if (lit === null) {
+        allExact = false
+        break
+      }
+      exactLiterals.push(lit)
+    }
+    if (allExact) {
+      this._ptr = 0
+      this._indexMap = hasDuplicates ? indexMap : null
+      this._exactLiterals = exactLiterals
+      return
+    }
+
+    this._exactLiterals = null
+    this._indexMap = hasDuplicates ? indexMap : null
+
     const strPtrsArr: Pointer[] = []
     const strLenArr: number[] = []
-    for (let i = 0, len = patterns.length; i < len; i++) {
-      const utfString = new UtfString(patterns[i])
+    for (let i = 0, len = uniquePatterns.length; i < len; i++) {
+      const utfString = new UtfString(uniquePatterns[i])
       strPtrsArr[i] = utfString.createString(onigBinding)
       strLenArr[i] = utfString.utf8Length
     }
-    const strPtrsPtr = onigBinding.omalloc(4 * patterns.length)
+    const strPtrsPtr = onigBinding.omalloc(4 * uniquePatterns.length)
     onigBinding.HEAPU32.set(strPtrsArr, strPtrsPtr / 4)
 
-    const strLenPtr = onigBinding.omalloc(4 * patterns.length)
+    const strLenPtr = onigBinding.omalloc(4 * uniquePatterns.length)
     onigBinding.HEAPU32.set(strLenArr, strLenPtr / 4)
 
-    const scannerPtr = onigBinding.createOnigScanner(strPtrsPtr, strLenPtr, patterns.length)
+    const scannerPtr = onigBinding.createOnigScanner(strPtrsPtr, strLenPtr, uniquePatterns.length)
 
-    for (let i = 0, len = patterns.length; i < len; i++)
+    for (let i = 0, len = uniquePatterns.length; i < len; i++)
       onigBinding.ofree(strPtrsArr[i])
 
     onigBinding.ofree(strLenPtr)
@@ -311,18 +414,54 @@ export class OnigScanner implements IOnigScanner {
     if (scannerPtr === 0)
       throwLastOnigError(onigBinding)
 
-    this._onigBinding = onigBinding
     this._ptr = scannerPtr
   }
 
   public dispose(): void {
-    this._onigBinding.freeOnigScanner(this._ptr)
+    if (this._ptr !== 0)
+      this._onigBinding.freeOnigScanner(this._ptr)
   }
 
   public findNextMatchSync(string: string | OnigString, startPosition: number, options: number): IOnigMatch | null
   public findNextMatchSync(string: string | OnigString, startPosition: number, debugCall: boolean): IOnigMatch | null
   public findNextMatchSync(string: string | OnigString, startPosition: number): IOnigMatch | null
   public findNextMatchSync(string: string | OnigString, startPosition: number, arg?: number | boolean): IOnigMatch | null {
+    if (this._exactLiterals !== null) {
+      const str = typeof string === 'string'
+        ? string
+        : string.content
+      const lits = this._exactLiterals
+      let bestIdx = -1
+      let bestPos = -1
+      for (let i = 0, len = lits.length; i < len; i++) {
+        const pos = str.indexOf(lits[i], startPosition)
+        if (pos === -1)
+          continue
+        if (pos === startPosition) {
+          const litLen = lits[i].length
+          return {
+            index: this._indexMap ? this._indexMap[i] : i,
+            captureIndices: [
+              { start: pos, end: pos + litLen, length: litLen },
+            ],
+          }
+        }
+        if (bestPos === -1 || pos < bestPos) {
+          bestIdx = i
+          bestPos = pos
+        }
+      }
+      if (bestIdx === -1)
+        return null
+      const litLen = lits[bestIdx].length
+      return {
+        index: this._indexMap ? this._indexMap[bestIdx] : bestIdx,
+        captureIndices: [
+          { start: bestPos, end: bestPos + litLen, length: litLen },
+        ],
+      }
+    }
+
     // let debugCall = defaultDebugCall
     let options = FindOption.None
     if (typeof arg === 'number') {
@@ -342,31 +481,57 @@ export class OnigScanner implements IOnigScanner {
     return this._findNextMatchSync(string, startPosition, false, options)
   }
 
-  private _findNextMatchSync(string: OnigString, startPosition: number, debugCall: boolean, options: number): IOnigMatch | null {
+  private _findNextMatchSync(string: OnigString, startPosition: number, _debugCall: boolean, options: number): IOnigMatch | null {
     const onigBinding = this._onigBinding
-    // let resultPtr: Pointer
-    // if (debugCall)
-    //   resultPtr = onigBinding.findNextOnigScannerMatchDbg(this._ptr, string.id, string.ptr, string.utf8Length, string.convertUtf16OffsetToUtf8(startPosition), options)
-
-    // else
-    const resultPtr = onigBinding.findNextOnigScannerMatch(this._ptr, string.id, string.ptr, string.utf8Length, string.convertUtf16OffsetToUtf8(startPosition), options)
+    const utf8Start = string.utf16OffsetToUtf8
+      ? string.convertUtf16OffsetToUtf8(startPosition)
+      : startPosition
+    const resultPtr = onigBinding.findNextOnigScannerMatch(this._ptr, string.id, string.ptr, string.utf8Length, utf8Start, options)
 
     if (resultPtr === 0) {
       // no match
       return null
     }
     const HEAPU32 = onigBinding.HEAPU32
-    let offset = resultPtr / 4 // byte offset -> uint32 offset
-    const index = HEAPU32[offset++]
+    let offset = resultPtr >>> 2 // byte offset -> uint32 offset
+    const rawIndex = HEAPU32[offset++]
+    const index = this._indexMap ? this._indexMap[rawIndex] : rawIndex
     const count = HEAPU32[offset++]
+    if (count === 1 && string.utf8OffsetToUtf16 === null) {
+      const beg = HEAPU32[offset++]
+      const end = HEAPU32[offset++]
+      return {
+        index,
+        captureIndices: [
+          {
+            start: beg,
+            end,
+            length: end - beg,
+          },
+        ],
+      }
+    }
     const captureIndices: IOnigCaptureIndex[] = []
-    for (let i = 0; i < count; i++) {
-      const beg = string.convertUtf8OffsetToUtf16(HEAPU32[offset++])
-      const end = string.convertUtf8OffsetToUtf16(HEAPU32[offset++])
-      captureIndices[i] = {
-        start: beg,
-        end,
-        length: end - beg,
+    if (string.utf8OffsetToUtf16 === null) {
+      for (let i = 0; i < count; i++) {
+        const beg = HEAPU32[offset++]
+        const end = HEAPU32[offset++]
+        captureIndices[i] = {
+          start: beg,
+          end,
+          length: end - beg,
+        }
+      }
+    }
+    else {
+      for (let i = 0; i < count; i++) {
+        const beg = string.convertUtf8OffsetToUtf16(HEAPU32[offset++])
+        const end = string.convertUtf8OffsetToUtf16(HEAPU32[offset++])
+        captureIndices[i] = {
+          start: beg,
+          end,
+          length: end - beg,
+        }
       }
     }
     return {

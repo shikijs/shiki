@@ -269,4 +269,32 @@ describe('scanner search reuse', () => {
     expect(scanner.findNextMatchSync(str, 0, 0)).toMatchObject({ index: 1 })
     expect(scanner.findNextMatchSync(str, 2, 0)).toMatchObject({ index: 0 })
   })
+
+  it('preserves C++ type scope on class members when prefiltering is active (#1376)', async () => {
+    const cpp = await import('@shikijs/langs/cpp').then(m => m.default)
+    const prim = createShikiPrimitive({
+      engine: createJavaScriptRegexEngine(),
+      langs: cpp,
+      themes: [],
+      warnings: false,
+    })
+    const grammar = prim.getLanguage('cpp')
+    let state
+    const vectorScopes: string[] = []
+    const sampleLines = [
+      'class X {',
+      'private:',
+      '  std::vector<int> items_;',
+      '};',
+    ]
+    for (const line of sampleLines) {
+      const { tokens, ruleStack } = grammar.tokenizeLine(line, state ?? null, 0)
+      state = ruleStack
+      for (const token of tokens) {
+        if (line.slice(token.startIndex, token.endIndex) === 'vector')
+          vectorScopes.push(token.scopes.at(-1)!)
+      }
+    }
+    expect(vectorScopes).toEqual(['entity.name.type.cpp'])
+  })
 })

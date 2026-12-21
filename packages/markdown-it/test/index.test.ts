@@ -46,6 +46,34 @@ it('run for fallback language', { timeout: 10_000 }, async () => {
   await expect(result).toMatchFileSnapshot('./fixtures/b.out.html')
 })
 
+it('does not apply fallback language to special languages', { timeout: 10_000 }, async () => {
+  const md = MarkdownIt()
+  using shiki = await createHighlighter({
+    langs: ['js'],
+    themes: ['vitesse-light'],
+  })
+  md.use(fromHighlighter(shiki, {
+    theme: 'vitesse-light',
+    fallbackLanguage: 'js',
+  }))
+
+  const result = md.render([
+    '```',
+    'const a = 1',
+    '```',
+    '```txt',
+    'const b = 1',
+    '```',
+    '```ansi',
+    '\u001B[31mred\u001B[0m',
+    '```',
+  ].join('\n'))
+
+  expect(result).toContain('<code class="language-text"><span class="line"><span>const a = 1</span></span></code>')
+  expect(result).toContain('<code class="language-txt"><span class="line"><span>const b = 1</span></span></code>')
+  expect(result).toContain('<code class="language-ansi"><span class="line"><span style="color:#ab5959">red</span></span></code>')
+})
+
 it('run for default language', { timeout: 10_000 }, async () => {
   const md = MarkdownIt()
   md.use(await Shiki({
@@ -79,4 +107,29 @@ it('lang-alias', async () => {
   const result = md.render(await fs.readFile(new URL('./fixtures/lang-alias.md', import.meta.url), 'utf-8'))
 
   await expect(result).toMatchFileSnapshot('./fixtures/lang-alias.out.html')
+})
+
+it('keeps attributes of the fence token', { timeout: 10_000 }, async () => {
+  // https://github.com/shikijs/shiki/issues/852
+  const md = MarkdownIt()
+  // sets attributes on fences the way markdown-it-attrs does
+  md.core.ruler.push('test-fence-attrs', (state) => {
+    for (const token of state.tokens) {
+      if (token.type === 'fence') {
+        token.attrJoin('class', 'style-me')
+        token.attrSet('data-filename', 'markdownit.js')
+      }
+    }
+  })
+  using shiki = await createHighlighter({
+    langs: ['js'],
+    themes: ['vitesse-light'],
+  })
+  md.use(fromHighlighter(shiki, {
+    theme: 'vitesse-light',
+  }))
+
+  const result = md.render('```js\nconst a = 1\n```\n')
+
+  expect(result).toContain('<code class="style-me language-js" data-filename="markdownit.js">')
 })
