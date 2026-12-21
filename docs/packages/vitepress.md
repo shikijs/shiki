@@ -176,6 +176,24 @@ export default defineConfig({
 })
 ```
 
+#### Reuse the cache in GitHub Actions
+
+After enabling the file system cache above, add a cache step after checkout and dependency installation. For a pnpm workspace that runs VitePress from `docs/`, use:
+
+```yaml
+- uses: actions/cache@v5
+  with:
+    path: docs/.vitepress/cache/twoslash
+    key: ${{ runner.os }}-twoslash-v1-${{ hashFiles('pnpm-lock.yaml', 'docs/**/*.md', 'docs/**/*.ts', 'docs/.vitepress/config.*', 'docs/**/tsconfig*.json', 'tsconfig*.json', 'packages/**/*.ts') }}
+
+- run: pnpm exec vitepress build
+  working-directory: docs
+```
+
+The cache directory is relative to VitePress's process working directory, not its configured site root. For a build run from the repository root, or if you pass a custom `dir` to `createFileSystemTypesCache`, adjust `path` accordingly. Cache only the Twoslash subdirectory so other VitePress caches are unaffected.
+
+Twoslash looks up a result by snippet text, so changing an imported type or compiler option may not change an entry's filename. Adjust the hash inputs to include your lockfile, snippet sources, VitePress and TypeScript configuration, and any local sources or declarations that snippets import. Use an exact key without `restore-keys`; restoring an older cache could reuse results computed against different types.
+
 ### Inline Cache (experimental)
 
 You can enable inline caching for the generated types. The `@twoslash-cache: ...` will auto insert into your fenced code block during development and build time.
