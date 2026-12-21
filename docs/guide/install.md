@@ -44,6 +44,8 @@ We also provide some integrations:
 - [CLI](/packages/cli)
 - [Common Transformers](/packages/transformers)
 
+For integrations maintained by the community, see [Community Projects](/packages/community).
+
 ## Usage
 
 ### Shorthands
