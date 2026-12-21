@@ -135,7 +135,7 @@ export function parseComments(
         }
       }
 
-      if (!match && isLast && i > 0) {
+      if (!match && isLast && i > 0 && head.value.trimEnd().endsWith('-->')) {
         const split = matchSplitHtmlComment(elements, i)
         if (split) {
           out.push({
@@ -194,6 +194,9 @@ function matchSplitHtmlComment(elements: ElementContent[], end: number): {
       return
     const text = element.children[0]
     if (text.type !== 'text')
+      return
+
+    if (i < end && text.value.includes('-->'))
       return
 
     tokens.unshift(element)
