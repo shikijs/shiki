@@ -60,6 +60,10 @@ To compose the fine-grained bundles easily, we also provide the [`shiki-codegen`
 
 Learn more about [Fine-Grained Bundles](/guide/bundles#fine-grained-bundle).
 
+::: tip
+When using languages with embedded content (like `markdown`, `vue`, `mdx`), remember that embedded languages are **not loaded automatically** in fine-grained bundles. See [Handling Embedded Languages](/guide/bundles#handling-embedded-languages) for solutions.
+:::
+
 ## Use Shorthands
 
 `createHighlighter` and `createHighlighterCore` load all the themes and languages **upfront** to ensure subsequent highlight operations are synchronous. This can add significant overhead to startup time, especially when you have a lot of themes and languages. Shorthands abstract the theme and language loading process and maintain an internal highlighter instance underneath, only loading the necessary themes and languages when needed. When your highlighting process can be asynchronous, you can use shorthands to reduce startup time.
@@ -83,6 +87,30 @@ Shiki provides [two engines](/guide/regex-engines) for executing regular express
 If you are bundling Shiki for the web, using the JavaScript engine results in a smaller bundle size and faster startup time. The [precompiled languages](/guide/regex-engines#pre-compiled-languages) can further reduce bundle size and startup time, if your target browsers support the latest RegExp features.
 
 Check the [RegExp Engines](/guide/regex-engines) guide for more details.
+
+## Long Lines
+
+Some grammars get much slower on very long lines, such as minified code or large literals. To prevent a single line from blocking highlighting, Shiki stops tokenizing a line after 500ms (the `tokenizeTimeLimit` option). No error or warning is raised, and the remainder of that line is left without further tokenization. Because the incomplete grammar state is passed to the next line, multi-line constructs (such as strings or block comments) on the timed-out line can also affect following lines.
+
+The limit is wall-clock time. If you highlight on a busy machine (for example during a parallel build), lines that are normally fast can reach it and lose highlighting. If that happens, increase the limit:
+
+```ts
+const html = await codeToHtml(code, {
+  lang: 'ts',
+  theme: 'nord',
+  tokenizeTimeLimit: 5000, // ms per line, `0` disables the limit
+})
+```
+
+If your input can contain very long lines, such as minified code, also set `tokenizeMaxLineLength` so those lines are skipped instead of tokenized:
+
+```ts
+const html = await codeToHtml(code, {
+  lang: 'js',
+  theme: 'nord',
+  tokenizeMaxLineLength: 1000, // longer lines are returned as a single uncolored token
+})
+```
 
 ## Use Workers
 

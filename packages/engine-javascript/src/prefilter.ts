@@ -582,7 +582,15 @@ function analyzePattern(src: string, ignoreCase: boolean): PatternPrefilter {
         }
         else if ('DsSwW0123456789k'.includes(esc)) {
           hasNonLiteral = true
-          if (esc === 'k' && src[pos] === '<') {
+          if (esc >= '1' && esc <= '9') {
+            while (pos < len && src[pos] >= '0' && src[pos] <= '9')
+              pos++
+          }
+          else if (esc === '0') {
+            while (pos < len && src[pos] >= '0' && src[pos] <= '7')
+              pos++
+          }
+          else if (esc === 'k' && src[pos] === '<') {
             const close = src.indexOf('>', pos)
             pos = close >= 0
               ? close + 1

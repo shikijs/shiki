@@ -5,6 +5,7 @@ import type {
   ShikiTransformer,
 } from 'shiki'
 import type { MarkdownItShikiSetupOptions } from './common'
+import { isSpecialLang } from 'shiki/core'
 import { blockClassTransformer, trackFenceToken } from './common'
 
 export type { MarkdownItShikiExtraOptions, MarkdownItShikiSetupOptions } from './common'
@@ -28,7 +29,7 @@ export function setupMarkdownIt(
     if (lang === '') {
       lang = defaultLanguage as string
     }
-    if (fallbackLanguage && !langs.includes(lang)) {
+    if (fallbackLanguage && !langs.includes(lang) && !isSpecialLang(lang)) {
       lang = fallbackLanguage as string
     }
     const meta = parseMetaString?.(attrs, code, lang) || {}

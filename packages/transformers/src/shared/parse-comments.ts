@@ -135,6 +135,21 @@ export function parseComments(
         }
       }
 
+      if (!match && isLast && i > 0 && head.value.trimEnd().endsWith('-->')) {
+        const split = matchSplitHtmlComment(elements, i)
+        if (split) {
+          out.push({
+            info: split.info,
+            line,
+            token: split.tokens[0],
+            isLineCommentOnly: split.start === 0,
+            isJsxStyle: false,
+            additionalTokens: split.tokens.slice(1),
+          })
+          continue
+        }
+      }
+
       if (!match)
         continue
 
@@ -163,6 +178,37 @@ export function parseComments(
   }
 
   return out
+}
+
+function matchSplitHtmlComment(elements: ElementContent[], end: number): {
+  start: number
+  tokens: Element[]
+  info: [prefix: string, content: string, suffix?: string]
+} | undefined {
+  const tokens: Element[] = []
+  const texts: string[] = []
+
+  for (let i = end; i >= 0; i--) {
+    const element = elements[i]
+    if (element.type !== 'element' || element.children.length !== 1)
+      return
+    const text = element.children[0]
+    if (text.type !== 'text')
+      return
+
+    if (i < end && text.value.includes('-->'))
+      return
+
+    tokens.unshift(element)
+    texts.unshift(text.value)
+
+    if (text.value.trimStart().startsWith('<!--')) {
+      if (tokens.length < 2)
+        return
+      const info = matchToken(texts.join(''), true)
+      return info && { start: i, tokens, info }
+    }
+  }
 }
 
 function isValue(element: ElementContent, value: string): boolean {
