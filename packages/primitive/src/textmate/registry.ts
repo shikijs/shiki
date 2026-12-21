@@ -80,13 +80,11 @@ export class Registry extends TextMateRegistry {
     return resolveLangAlias(name, this._alias)
   }
 
-  public setLangAlias(alias: string, lang: string): void {
-    this._alias[alias] = lang
-    this._loadedLanguagesCache = null
-  }
-
-  public unsetLangAlias(alias: string): void {
-    delete this._alias[alias]
+  public setLangAlias(alias: string, lang: string | null): void {
+    if (lang == null)
+      delete this._alias[alias]
+    else
+      this._alias[alias] = lang
     this._loadedLanguagesCache = null
   }
 

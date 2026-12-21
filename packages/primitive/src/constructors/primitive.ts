@@ -46,14 +46,9 @@ export function createShikiPrimitive(options: HighlighterCoreOptions<true>): Shi
     return _registry.resolveLangAlias(name)
   }
 
-  function setLangAlias(alias: string, lang: string): void {
+  function setLangAlias(alias: string, lang: string | null): void {
     ensureNotDisposed()
     _registry.setLangAlias(alias, lang)
-  }
-
-  function unsetLangAlias(alias: string): void {
-    ensureNotDisposed()
-    _registry.unsetLangAlias(alias)
   }
 
   function getLanguage(name: string | LanguageRegistration): Grammar {
@@ -152,7 +147,6 @@ export function createShikiPrimitive(options: HighlighterCoreOptions<true>): Shi
     getLoadedLanguages,
     resolveLangAlias,
     setLangAlias,
-    unsetLangAlias,
     loadLanguage,
     loadLanguageSync,
     loadTheme,

@@ -15,7 +15,7 @@ it('langAlias', async () => {
   await highlighter.loadLanguage('mylang' as any)
 })
 
-it('setLangAlias and unsetLangAlias', async () => {
+it('setLangAlias', async () => {
   const initialAlias = { existing: 'javascript' }
   using highlighter = await createHighlighter({
     langs: [],
@@ -45,11 +45,16 @@ it('setLangAlias and unsetLangAlias', async () => {
   highlighter.setLangAlias('myts2', 'myts')
   expect(highlighter.resolveLangAlias('myts2')).toBe('typescript')
 
-  highlighter.unsetLangAlias('myts2')
+  // Update existing alias
+  highlighter.setLangAlias('myts2', 'javascript')
+  expect(highlighter.resolveLangAlias('myts2')).toBe('javascript')
+
+  // Remove alias with null
+  highlighter.setLangAlias('myts2', null)
   expect(highlighter.resolveLangAlias('myts2')).toBe('myts2')
   expect(highlighter.getLoadedLanguages()).not.toContain('myts2')
 
-  highlighter.unsetLangAlias('myts')
+  highlighter.setLangAlias('myts', null)
   expect(highlighter.resolveLangAlias('myts')).toBe('myts')
   expect(highlighter.getLoadedLanguages()).not.toContain('myts')
   expect(() => highlighter.getLanguage('myts')).toThrow(/not found/)
