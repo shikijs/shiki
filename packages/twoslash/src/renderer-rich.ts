@@ -250,6 +250,7 @@ export function rendererRich(options: RendererRichOptions = {}): TwoslashRendere
           ...this.options,
           meta: {},
           transformers: [],
+          decorations: [],
           lang,
           structure: content.trim().includes('\n') ? 'classic' : 'inline',
         },
