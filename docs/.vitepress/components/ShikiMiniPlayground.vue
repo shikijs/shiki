@@ -9,6 +9,7 @@ const currentTheme = computed(() => play.allThemes.find(i => i.name === play.the
 
 const textAreaRef = ref<HTMLDivElement>()
 const highlightContainerRef = ref<HTMLSpanElement>()
+const isExporting = ref(false)
 
 function syncScroll() {
   if (!highlightContainerRef.value || !textAreaRef.value)
@@ -24,6 +25,33 @@ function onInput() {
   nextTick().then(() => {
     syncScroll()
   })
+}
+
+async function exportAsImage() {
+  if (!highlightContainerRef.value || isExporting.value)
+    return
+
+  const preEl = highlightContainerRef.value.querySelector('pre.shiki') as HTMLPreElement | null
+  if (!preEl)
+    return
+
+  isExporting.value = true
+  try {
+    const { domToPng } = await import('modern-screenshot')
+    const dataUrl = await domToPng(preEl, {
+      scale: Math.max(window.devicePixelRatio || 1, 2),
+      style: {
+        margin: '0',
+      },
+    })
+    const a = document.createElement('a')
+    a.href = dataUrl
+    a.download = `shiki-${play.lang}-${play.theme}.png`
+    a.click()
+  }
+  finally {
+    isExporting.value = false
+  }
 }
 </script>
 
@@ -69,6 +97,9 @@ function onInput() {
       </a>
       <button title="Randomize" class="hover:bg-gray/10 p1 rounded" @click="play.randomize">
         <div class="i-carbon:shuffle op50" />
+      </button>
+      <button title="Export as image" class="hover:bg-gray/10 p1 rounded" :disabled="isExporting" @click="exportAsImage">
+        <div :class="isExporting ? 'i-svg-spinners-3-dots-fade' : 'i-carbon:camera'" class="op50" />
       </button>
     </div>
     <div class="relative min-h-100 float-left min-w-full">
