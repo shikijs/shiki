@@ -107,7 +107,7 @@ export default function splitBracketTokens(
         || (explanation.end >= tokenStart && explanation.end <= tokenEnd),
     )
     token.explanation = overlappingExplanations.map(
-      (exp, i) => explanations[i],
+      exp => explanations[explanationsWithStartEnd.indexOf(exp)],
     )
   }
   return tokens
