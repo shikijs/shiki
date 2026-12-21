@@ -77,4 +77,44 @@ describe('parseComments multi-token handling', () => {
 
     expect(result).toHaveLength(0)
   })
+
+  it('does not bridge an already-closed html comment to a later `-->` token', () => {
+    const lines: Element[] = [
+      {
+        type: 'element',
+        tagName: 'span',
+        properties: { class: 'line' },
+        children: [
+          {
+            type: 'element',
+            tagName: 'span',
+            properties: {},
+            children: [
+              { type: 'text', value: '<!-- [!code --] -->' },
+            ],
+          },
+          {
+            type: 'element',
+            tagName: 'span',
+            properties: {},
+            children: [
+              { type: 'text', value: ' <tag /> ' },
+            ],
+          },
+          {
+            type: 'element',
+            tagName: 'span',
+            properties: {},
+            children: [
+              { type: 'text', value: 'foo -->' },
+            ],
+          },
+        ],
+      },
+    ]
+
+    const result = parseComments(lines, false, 'v3')
+
+    expect(result).toHaveLength(0)
+  })
 })
