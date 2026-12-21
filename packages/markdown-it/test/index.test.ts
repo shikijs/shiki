@@ -46,6 +46,34 @@ it('run for fallback language', { timeout: 10_000 }, async () => {
   await expect(result).toMatchFileSnapshot('./fixtures/b.out.html')
 })
 
+it('does not apply fallback language to special languages', { timeout: 10_000 }, async () => {
+  const md = MarkdownIt()
+  using shiki = await createHighlighter({
+    langs: ['js'],
+    themes: ['vitesse-light'],
+  })
+  md.use(fromHighlighter(shiki, {
+    theme: 'vitesse-light',
+    fallbackLanguage: 'js',
+  }))
+
+  const result = md.render([
+    '```',
+    'const a = 1',
+    '```',
+    '```txt',
+    'const b = 1',
+    '```',
+    '```ansi',
+    '\u001B[31mred\u001B[0m',
+    '```',
+  ].join('\n'))
+
+  expect(result).toContain('<code class="language-text"><span class="line"><span>const a = 1</span></span></code>')
+  expect(result).toContain('<code class="language-txt"><span class="line"><span>const b = 1</span></span></code>')
+  expect(result).toContain('<code class="language-ansi"><span class="line"><span style="color:#ab5959">red</span></span></code>')
+})
+
 it('run for default language', { timeout: 10_000 }, async () => {
   const md = MarkdownIt()
   md.use(await Shiki({
