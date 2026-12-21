@@ -64,7 +64,13 @@ it('transformers order: pre, builtin, normal, post', async () => {
     lang: 'js',
     theme: 'vitesse-light',
     // Splits `const` into two tokens
-    decorations: [{ start: 0, end: 2, properties: { class: 'deco' } }],
+    decorations: [
+      {
+        start: 0,
+        end: 2,
+        properties: { class: 'deco' },
+      },
+    ],
     // Declared in reverse order on purpose
     transformers: [
       track('post', 'post'),
