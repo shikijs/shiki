@@ -62,7 +62,7 @@ export function transformerTwoslash(options: VitePressPluginTwoslashOptions = {}
   const retainedVPre = new WeakSet<ShikiTransformerContextMeta>()
 
   function canOptimize(transformers: ShikiTransformer[] | undefined, own: ShikiTransformer): boolean {
-    if (options.optimizePopups === false || options.renderer != null || !transformers)
+    if (!options.optimizePopups || options.renderer != null || !transformers)
       return false
     const ownIndex = transformers.indexOf(own)
     const vPreHooks = transformers.filter(i => i.name === 'vitepress:v-pre')

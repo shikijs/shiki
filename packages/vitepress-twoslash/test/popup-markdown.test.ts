@@ -16,6 +16,7 @@ async function render(lang: string, options: VitePressPluginTwoslashOptions = {}
     languages: ['ts'],
     codeTransformers: [
       transformerTwoslash({
+        optimizePopups: true,
         twoslasher(code: string): TwoslashShikiReturn {
           const start = code.indexOf('value', code.indexOf('*/'))
           const docs = code.match(/\/\*\* (.*?) \*\//)?.[1] ?? ''

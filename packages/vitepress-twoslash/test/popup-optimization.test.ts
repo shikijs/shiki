@@ -52,6 +52,7 @@ function nodes(kind: 'hover' | 'query' | 'error' | 'completion', documentation =
 
 function transformer(options: VitePressPluginTwoslashOptions = {}, kind: Parameters<typeof nodes>[0] = 'hover', documentation = docs) {
   return transformerTwoslash({
+    optimizePopups: true,
     errorRendering: 'hover',
     twoslasher: (source: string) => ({
       code: source,
@@ -132,6 +133,21 @@ function countVueNodes(value: unknown, seen = new Set<object>()): number {
 afterEach(() => vi.restoreAllMocks())
 
 describe('vitePress static popup optimization', () => {
+  it('retains full HAST by default when optimizePopups is omitted', async () => {
+    const defaultWrapper = transformerTwoslash({
+      errorRendering: 'hover',
+      twoslasher: (source: string) => ({
+        code: source,
+        nodes: nodes('hover'),
+      }),
+    })
+    const tree = await render(defaultWrapper)
+    expect(popups(tree)).toHaveLength(1)
+    expect(popups(tree)[0].properties['v-pre']).toBe('')
+    expect(popups(tree)[0].properties['v-html']).toBeUndefined()
+    expect(popups(tree)[0].children.length).toBeGreaterThan(0)
+  })
+
   for (const legacy of [false, true]) {
     it(`compacts ordinary ${legacy ? '1.x' : '2.x'} fences without changing the serialized popup content`, async () => {
       const original = await render(transformer({ optimizePopups: false }), { legacy })

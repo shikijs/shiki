@@ -174,7 +174,7 @@ describe('compiled static popups', () => {
     expect(root.querySelector('.twoslash-completion-list')?.textContent).toContain('value')
   })
 
-  it('keeps scope attributes on popup roots, with an opt-out for scoped descendants', async () => {
+  it('keeps scope attributes on popup roots, and preserves scoped descendants by default', async () => {
     const optimized = await hydrate(await template(true), true)
     const legacy = await hydrate(await template(false), true)
     const selector = '.twoslash-popup-docs[data-v-popup-test]'

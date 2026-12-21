@@ -113,15 +113,15 @@ console.log('hello')
 
 ### Popup compilation
 
-To reduce build memory, `transformerTwoslash()` compiles popup content as static HTML in ordinary VitePress code fences. Hover information, documentation, errors, and completions remain available. Interpolated `*-vue` fences, custom renderers, and unrecognized hook orders keep their full HAST.
-
-All `code()` hooks can inspect popup descendants. Register Twoslash before custom `pre()` hooks to enable the optimization. Those hooks and later `root()` hooks see the optimized popup content as a string. Disable the optimization when later hooks need the descendants:
+To reduce Vue template AST size and build memory on pages with many richly documented hovers, you can opt in to compiling popup content as static HTML in ordinary VitePress code fences:
 
 ```ts
-transformerTwoslash({ optimizePopups: false })
+transformerTwoslash({ optimizePopups: true })
 ```
 
-Scoped SFC styles do not apply to the inserted descendants. Use global styles, a `:deep()` selector anchored to `.twoslash-popup-container`, or `optimizePopups: false` to retain compiler-generated scope attributes. The package's global popup styles work with either setting.
+Hover information, documentation, errors, and completions remain available. Interpolated `*-vue` fences, custom renderers, and unrecognized hook orders keep their full HAST.
+
+All `code()` hooks can inspect popup descendants. Register Twoslash before custom `pre()` hooks to enable the optimization. Those hooks and later `root()` hooks see the optimized popup content as a string. Keep the default (`optimizePopups: false`) when later hooks need popup descendants or when applying scoped SFC styles directly to them. With `optimizePopups: true`, scoped SFC styles do not apply to the inserted descendants; use global styles or a `:deep()` selector anchored to `.twoslash-popup-container`. The package's global popup styles work with either setting.
 
 ### Vue Single File Component
 

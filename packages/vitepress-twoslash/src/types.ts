@@ -8,11 +8,12 @@ interface TransformerTwoslashVueOptions extends TransformerTwoslashOptions {
 
 export interface VitePressPluginTwoslashOptions extends TransformerTwoslashVueOptions, TwoslashFloatingVueRendererOptions {
   /**
-   * Compile default-renderer popups as static HTML in ordinary VitePress fences.
+   * Compile default-renderer popups as static HTML (`v-html`) in ordinary VitePress fences
+   * to reduce Vue template AST size and build memory.
    * Interpolated fences, custom renderers and unrecognized hook orders retain
-   * their full HAST. Disable this to inspect popup descendants in later hooks
+   * their full HAST. Keep disabled to inspect popup descendants in later hooks
    * or apply scoped SFC styles to them.
-   * @default true
+   * @default false
    */
   optimizePopups?: boolean
   /**
