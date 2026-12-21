@@ -15,6 +15,7 @@ export default antfu(
         'unicorn/prefer-node-protocol': 'off',
         'import/first': 'off',
         'ts/explicit-function-return-type': 'off',
+        'import/no-duplicates': 'off',
       },
     },
     vue: {
@@ -50,6 +51,17 @@ export default antfu(
   },
   {
     files: [
+      'packages/stream/**/*.ts',
+      'packages/stream/**/*.tsx',
+      'packages/magic-move/**/*.ts',
+      'packages/magic-move/**/*.tsx',
+    ],
+    rules: {
+      'ts/explicit-function-return-type': 'off',
+    },
+  },
+  {
+    files: [
       'packages/shiki/**/*.ts',
       'packages/core/**/*.ts',
       'packages/engine-javascript/**/*.ts',
@@ -72,3 +84,6 @@ export default antfu(
     },
   },
 )
+  .removeRules(
+    'markdown/heading-increment',
+  )

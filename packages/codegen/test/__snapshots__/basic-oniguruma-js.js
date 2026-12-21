@@ -1,15 +1,19 @@
 /* Generate by @shikijs/codegen */
 import {
+  createBundledHighlighter,
   createSingletonShorthands,
-  createdBundledHighlighter,
 } from '@shikijs/core'
 import { createOnigurumaEngine } from '@shikijs/engine-oniguruma'
 
 const bundledLanguages = {
   javascript: () => import('@shikijs/langs/javascript'),
   js: () => import('@shikijs/langs/javascript'),
+  cjs: () => import('@shikijs/langs/javascript'),
+  mjs: () => import('@shikijs/langs/javascript'),
   typescript: () => import('@shikijs/langs/typescript'),
   ts: () => import('@shikijs/langs/typescript'),
+  cts: () => import('@shikijs/langs/typescript'),
+  mts: () => import('@shikijs/langs/typescript'),
   tsx: () => import('@shikijs/langs/tsx'),
 }
 
@@ -18,7 +22,7 @@ const bundledThemes = {
   'vitesse-dark': () => import('@shikijs/themes/vitesse-dark'),
 }
 
-const createHighlighter = /* @__PURE__ */ createdBundledHighlighter({
+const createHighlighter = /* @__PURE__ */ createBundledHighlighter({
   langs: bundledLanguages,
   themes: bundledThemes,
   engine: () => createOnigurumaEngine(import('shiki/wasm')),

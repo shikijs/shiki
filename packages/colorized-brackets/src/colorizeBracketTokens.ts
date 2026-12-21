@@ -1,5 +1,6 @@
 import type { CodeOptionsSingleTheme, CodeOptionsThemes, ThemedToken } from 'shiki'
 import type { TransformerColorizedBracketsOptions } from './types'
+import { ShikiError } from 'shiki'
 import builtInThemes from './themes'
 import { getEmbeddedLang, resolveConfig, shouldIgnoreToken } from './utils'
 
@@ -43,9 +44,7 @@ export default function colorizeBracketTokens(
       openerStack.push(token)
     }
     else if (closers.has(token.content.trim())) {
-      const opener = openerStack
-        .slice()
-        .reverse()
+      const opener = openerStack.toReversed()
         .find(t => t.content.trim() === closerToOpener[token.content.trim()])
       if (opener) {
         while (openerStack.at(-1) !== opener) {
@@ -111,12 +110,23 @@ function assignColorToToken(
       : structuredClone(token.htmlStyle ?? {})
 
     for (const [colorName, theme] of Object.entries(shikiOptions.themes)) {
-      const themeName = typeof theme === 'string' ? theme : theme?.name
+      const themeName = typeof theme === 'string'
+        ? theme
+        : theme?.name
       const cssProperty
         = colorName === defaultColor
           ? 'color'
           : `${cssVariablePrefix}${colorName}`
       styles[cssProperty] = getColor(themes, themeName, level)
+    }
+
+    if (defaultColor === 'light-dark()') {
+      const lightColor = styles[`${cssVariablePrefix}light`]
+      const darkColor = styles[`${cssVariablePrefix}dark`]
+      if (!lightColor || !darkColor) {
+        throw new ShikiError('When using `defaultColor: "light-dark()"`, you must provide both `light` and `dark` themes')
+      }
+      styles.color = `light-dark(${lightColor},${darkColor})`
     }
 
     token.htmlStyle = styles
@@ -148,7 +158,7 @@ function getColor(
 
   const isUnexpected = level === -1
   if (isUnexpected) {
-    return colors[colors.length - 1]
+    return colors.at(-1)!
   }
   else {
     return colors[level % (colors.length - 1)]

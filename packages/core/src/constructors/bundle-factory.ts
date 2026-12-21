@@ -5,7 +5,7 @@ import type {
   CodeToTokensBaseOptions,
   CodeToTokensOptions,
   CodeToTokensWithThemesOptions,
-  CreatedBundledHighlighterOptions,
+  CreateBundledHighlighterOptions,
   CreateHighlighterFactory,
   GrammarState,
   HighlighterGeneric,
@@ -30,7 +30,7 @@ import { createHighlighterCore } from './highlighter'
  *
  * @example
  * ```ts
- * const createHighlighter = createdBundledHighlighter({
+ * const createHighlighter = createBundledHighlighter({
  *   langs: {
  *     typescript: () => import('@shikijs/langs/typescript'),
  *     // ...
@@ -45,13 +45,13 @@ import { createHighlighterCore } from './highlighter'
  *
  * @param options
  */
-export function createdBundledHighlighter<BundledLangs extends string, BundledThemes extends string>(
-  options: CreatedBundledHighlighterOptions<BundledLangs, BundledThemes>
+export function createBundledHighlighter<BundledLangs extends string, BundledThemes extends string>(
+  options: CreateBundledHighlighterOptions<BundledLangs, BundledThemes>,
 ): CreateHighlighterFactory<BundledLangs, BundledThemes>
 
 // Implementation
-export function createdBundledHighlighter<BundledLangs extends string, BundledThemes extends string>(
-  options: CreatedBundledHighlighterOptions<BundledLangs, BundledThemes>,
+export function createBundledHighlighter<BundledLangs extends string, BundledThemes extends string>(
+  options: CreateBundledHighlighterOptions<BundledLangs, BundledThemes>,
 ): CreateHighlighterFactory<BundledLangs, BundledThemes> {
   const bundledLanguages = options.langs
   const bundledThemes = options.themes
@@ -62,9 +62,9 @@ export function createdBundledHighlighter<BundledLangs extends string, BundledTh
   ): Promise<HighlighterGeneric<BundledLangs, BundledThemes>> {
     function resolveLang(lang: LanguageInput | BundledLangs | SpecialLanguage): LanguageInput {
       if (typeof lang === 'string') {
+        lang = (options.langAlias?.[lang] || lang) as LanguageInput | BundledLangs | SpecialLanguage
         if (isSpecialLang(lang))
           return []
-        lang = (options.langAlias?.[lang] || lang) as LanguageInput | BundledLangs | SpecialLanguage
         const bundle = bundledLanguages[lang as BundledLangs]
         if (!bundle)
           throw new ShikiError(`Language \`${lang}\` is not included in this bundle. You may want to load it from external source.`)
@@ -167,9 +167,10 @@ export interface ShorthandsBundle<L extends string, T extends string> {
    * Shorthand for `getLastGrammarState` with auto-loaded theme and language.
    * A singleton highlighter it maintained internally.
    */
-  getLastGrammarState:
-    | ((element: ThemedToken[][] | Root) => GrammarState)
-    | ((code: string, options: CodeToTokensBaseOptions<L, T>) => Promise<GrammarState>)
+  getLastGrammarState: {
+    (element: ThemedToken[][] | Root, options?: never): Promise<GrammarState | undefined>
+    (code: string, options: CodeToTokensBaseOptions<L, T>): Promise<GrammarState>
+  }
 }
 
 export function makeSingletonHighlighter<L extends string, T extends string>(
@@ -183,10 +184,15 @@ export function makeSingletonHighlighter<L extends string, T extends string>(
     if (!_shiki) {
       _shiki = createHighlighter({
         ...options,
-        themes: options.themes || [],
-        langs: options.langs || [],
+        themes: [],
+        langs: [],
       })
-      return _shiki
+      const s = await _shiki
+      await Promise.all([
+        s.loadTheme(...(options.themes as T[] || [])),
+        s.loadLanguage(...(options.langs as L[] || [])),
+      ])
+      return s
     }
     else {
       const s = await _shiki
@@ -214,16 +220,42 @@ export function createSingletonShorthands<L extends string, T extends string>(
 ): ShorthandsBundle<L, T> {
   const getSingletonHighlighter = makeSingletonHighlighter(createHighlighter)
 
-  async function get(code: string, options: CodeToTokensOptions<L, T> | CodeToHastOptions<L, T>): Promise<HighlighterGeneric<L, T>> {
+  async function get(
+    code: string,
+    options: CodeToTokensOptions<L, T> | CodeToHastOptions<L, T> | CodeToTokensBaseOptions<L, T>,
+  ): Promise<HighlighterGeneric<L, T>> {
+    let themes: T[] = []
+    if ('themes' in options && options.themes)
+      themes = Object.values(options.themes) as T[]
+    else if ('theme' in options && options.theme)
+      themes = [options.theme as T]
+
     const shiki = await getSingletonHighlighter({
-      langs: [options.lang as L],
-      themes: ('theme' in options ? [options.theme] : Object.values(options.themes)) as T[],
+      langs: options.lang
+        ? [options.lang as L]
+        : [],
+      themes,
     })
     const langs = await config?.guessEmbeddedLanguages?.(code, options.lang, shiki) as L[]
-    if (langs) {
+    if (langs?.length) {
       await shiki.loadLanguage(...langs)
     }
     return shiki
+  }
+
+  function getLastGrammarState(element: ThemedToken[][] | Root, options?: never): Promise<GrammarState | undefined>
+  function getLastGrammarState(code: string, options: CodeToTokensBaseOptions<L, T>): Promise<GrammarState>
+  async function getLastGrammarState(
+    code: string | ThemedToken[][] | Root,
+    options?: CodeToTokensBaseOptions<L, T>,
+  ): Promise<GrammarState | undefined> {
+    if (typeof code === 'string') {
+      const opts = options ?? {}
+      const shiki = await get(code, opts)
+      return shiki.getLastGrammarState(code, opts)
+    }
+    const shiki = await getSingletonHighlighter()
+    return shiki.getLastGrammarState(code)
   }
 
   return {
@@ -256,12 +288,6 @@ export function createSingletonShorthands<L extends string, T extends string>(
       return shiki.codeToTokensWithThemes(code, options)
     },
 
-    async getLastGrammarState(code, options) {
-      const shiki = await getSingletonHighlighter({
-        langs: [options.lang as L],
-        themes: [options.theme as T],
-      })
-      return shiki.getLastGrammarState(code, options)
-    },
+    getLastGrammarState,
   }
 }

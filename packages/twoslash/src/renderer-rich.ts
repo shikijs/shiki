@@ -1,4 +1,4 @@
-import type { ShikiTransformerContextCommon } from '@shikijs/types'
+import type { CodeToHastOptions, ShikiTransformerContextCommon } from '@shikijs/types'
 import type { Element, ElementContent, Text } from 'hast'
 import type { NodeError, NodeHover, NodeQuery } from 'twoslash'
 import type { TwoslashRenderer } from './types'
@@ -90,7 +90,7 @@ export interface RendererRichOptions {
   queryRendering?: 'popup' | 'line'
 
   /**
-   * Extensions for the genreated HAST tree.
+   * Extensions for the generated HAST tree.
    */
   hast?: {
     /**
@@ -177,6 +177,46 @@ export interface HastExtension {
   children?: (input: ElementContent[]) => ElementContent[]
 }
 
+const objectIds = new WeakMap<object, string>()
+let nextObjectId = 0
+const MAX_HIGHLIGHTED_TYPES_CACHE = 4096
+
+/**
+ * Key covering every input of a popup's `codeToHast` call.
+ *
+ * Plain data (primitives, arrays, plain objects) is compared by value at any depth, so code
+ * blocks building equal `themes` or `colorReplacements` literals share results. Functions and
+ * other objects (grammar states, ...) are compared by identity. Returns `undefined` if options
+ * cannot be serialized (for example, circular references or BigInt values).
+ */
+function highlightCacheKey(content: string, options: CodeToHastOptions): string | undefined {
+  try {
+    return JSON.stringify([content, options], function (name: string) {
+      // The raw value, before any `toJSON`, so a non-plain object is never compared by what it serializes to
+      const value: unknown = this[name]
+      // Kept apart from a missing option, which `codeToHast` can tell apart (`'themes' in options`)
+      if (value === undefined)
+        return '\0undefined'
+      if (typeof value !== 'function') {
+        if (typeof value !== 'object' || value === null || Array.isArray(value))
+          return value
+        const proto = Object.getPrototypeOf(value)
+        if (proto === Object.prototype || proto === null)
+          return value
+      }
+      let id = objectIds.get(value)
+      if (id === undefined) {
+        id = `\0object:${nextObjectId++}`
+        objectIds.set(value, id)
+      }
+      return id
+    })
+  }
+  catch {
+    return undefined
+  }
+}
+
 function extend(extension: HastExtension | undefined, node: Element): Element {
   if (!extension)
     return node
@@ -191,6 +231,8 @@ function extend(extension: HastExtension | undefined, node: Element): Element {
     children: extension.children?.(node.children) ?? node.children,
   }
 }
+
+const RE_WHITESPACE_CHAR = /\s/g
 
 function renderMarkdownPassThrough(markdown: string): ElementContent[] {
   return [
@@ -220,6 +262,14 @@ export function rendererRich(options: RendererRichOptions = {}): TwoslashRendere
     hast,
   } = options
 
+  // Hover types repeat across code blocks (`console`, common parameter types, ...) and
+  // highlighting them is most of the renderer's cost, so each distinct result is highlighted
+  // once per renderer and later popups get a copy. The key covers the options but not the
+  // highlighter: a renderer shared by highlighters whose same-named themes differ, or used
+  // after a theme is re-registered under the same name, can return stale popups. Entries are
+  // kept for the renderer's lifetime.
+  const highlightedTypes = new Map<string, ElementContent[]>()
+
   function highlightPopupContent(
     this: ShikiTransformerContextCommon,
     info: NodeHover | NodeQuery,
@@ -238,20 +288,41 @@ export function rendererRich(options: RendererRichOptions = {}): TwoslashRendere
     else if (lang === 'js' || lang === 'javascript')
       lang = 'ts'
 
+    const typeOptions: CodeToHastOptions = {
+      ...this.options,
+      // Data for the code block's `<pre>`, not the popup's
+      data: undefined,
+      meta: {},
+      transformers: [],
+      decorations: [],
+      lang,
+      structure: content.trim().includes('\n')
+        ? 'classic'
+        : 'inline',
+    }
+    const key = highlightCacheKey(content, typeOptions)
+    let highlighted = key !== undefined
+      ? highlightedTypes.get(key)
+      : undefined
+    if (!highlighted) {
+      highlighted = this.codeToHast(content, typeOptions).children as ElementContent[]
+      if (key !== undefined) {
+        if (highlightedTypes.size >= MAX_HIGHLIGHTED_TYPES_CACHE) {
+          const oldestKey = highlightedTypes.keys().next().value
+          if (oldestKey !== undefined)
+            highlightedTypes.delete(oldestKey)
+        }
+        highlightedTypes.set(key, highlighted)
+      }
+    }
+
     const typeCode: Element = {
       type: 'element',
       tagName: 'code',
       properties: {},
-      children: this.codeToHast(
-        content,
-        {
-          ...this.options,
-          meta: {},
-          transformers: [],
-          lang,
-          structure: content.trim().includes('\n') ? 'classic' : 'inline',
-        },
-      ).children as ElementContent[],
+      // Renderers, hast extensions and later transformers may mutate the nodes in place,
+      // so every popup gets its own copy rather than a node shared with other popups.
+      children: structuredClone(highlighted),
     }
     typeCode.properties.class = 'twoslash-popup-code'
 
@@ -410,7 +481,7 @@ export function rendererRich(options: RendererRichOptions = {}): TwoslashRendere
           type: 'element',
           tagName: 'span',
           properties: {
-            class: 'twoslash-hover twoslash-query-presisted',
+            class: 'twoslash-hover twoslash-query-persisted',
           },
           children: hast?.queryCompose
             ? hast?.queryCompose({ popup, token: node })
@@ -434,14 +505,16 @@ export function rendererRich(options: RendererRichOptions = {}): TwoslashRendere
             properties: {},
             children: [
               ...completionIcons
-                ? [<Element>{
-                  type: 'element',
-                  tagName: 'span',
-                  properties: { class: `twoslash-completions-icon completions-${kind.replace(/\s/g, '-')}` },
-                  children: [
-                    completionIcons[kind] || completionIcons.property,
-                  ].filter(Boolean),
-                }]
+                ? [
+<Element>{
+  type: 'element',
+  tagName: 'span',
+  properties: { class: `twoslash-completions-icon completions-${kind.replace(RE_WHITESPACE_CHAR, '-')}` },
+  children: [
+    completionIcons[kind] || completionIcons.property,
+  ].filter(Boolean),
+},
+                  ]
                 : [],
               {
                 type: 'element',
@@ -542,7 +615,10 @@ export function rendererRich(options: RendererRichOptions = {}): TwoslashRendere
               type: 'element',
               tagName: 'span',
               properties: {
-                class: [`twoslash-error`, getErrorLevelClass(error)].filter(Boolean).join(' '),
+                class: [
+                  `twoslash-error`,
+                  getErrorLevelClass(error),
+                ].filter(Boolean).join(' '),
               },
               children,
             },
@@ -603,8 +679,12 @@ export function rendererRich(options: RendererRichOptions = {}): TwoslashRendere
         return []
 
       const themedContent = highlightPopupContent.call(this, query)
-      const targetNode = node?.type === 'element' ? node.children[0] : undefined
-      const targetText = targetNode?.type === 'text' ? targetNode.value : ''
+      const targetNode = node?.type === 'element'
+        ? node.children[0]
+        : undefined
+      const targetText = targetNode?.type === 'text'
+        ? targetNode.value
+        : ''
       const offset = Math.max(0, (query.character || 0) + Math.floor(targetText.length / 2) - 2)
 
       return [
@@ -615,7 +695,10 @@ export function rendererRich(options: RendererRichOptions = {}): TwoslashRendere
             class: ['twoslash-meta-line twoslash-query-line', classExtra].filter(Boolean).join(' '),
           },
           children: [
-            { type: 'text', value: ' '.repeat(offset) },
+            {
+              type: 'text',
+              value: ' '.repeat(offset),
+            },
             {
               type: 'element',
               tagName: 'span',
@@ -645,7 +728,11 @@ export function rendererRich(options: RendererRichOptions = {}): TwoslashRendere
           type: 'element',
           tagName: 'div',
           properties: {
-            class: ['twoslash-meta-line twoslash-error-line', getErrorLevelClass(error), classExtra].filter(Boolean).join(' '),
+            class: [
+              'twoslash-meta-line twoslash-error-line',
+              getErrorLevelClass(error),
+              classExtra,
+            ].filter(Boolean).join(' '),
           },
           children: [
             {
@@ -667,14 +754,16 @@ export function rendererRich(options: RendererRichOptions = {}): TwoslashRendere
           },
           children: [
             ...customTagIcons
-              ? [<Element>{
-                type: 'element',
-                tagName: 'span',
-                properties: { class: `twoslash-tag-icon tag-${tag.name}-icon` },
-                children: [
-                  customTagIcons[tag.name],
-                ].filter(Boolean),
-              }]
+              ? [
+<Element>{
+  type: 'element',
+  tagName: 'span',
+  properties: { class: `twoslash-tag-icon tag-${tag.name}-icon` },
+  children: [
+    customTagIcons[tag.name],
+  ].filter(Boolean),
+},
+                ]
               : [],
             {
               type: 'text',
@@ -703,7 +792,10 @@ export function rendererRich(options: RendererRichOptions = {}): TwoslashRendere
   }
 }
 
-const regexType = /^[A-Z]\w*(<[^>]*>)?:/
+const RE_LEADING_MODIFIER = /^\(([\w-]+)\)\s+/gm
+const RE_IMPORT_STATEMENT = /\nimport .*$/
+const RE_INTERFACE_NAMESPACE = /^(interface|namespace) \w+$/gm
+const regexType = /^[A-Z]\w*(?:<[^>]*>)?:/
 const regexFunction = /^\w*\(/
 
 /**
@@ -712,17 +804,17 @@ const regexFunction = /^\w*\(/
 export function defaultHoverInfoProcessor(type: string): string {
   let content = type
     // remove leading `(property)` or `(method)` on each line
-    .replace(/^\(([\w-]+)\)\s+/gm, '')
+    .replace(RE_LEADING_MODIFIER, '')
     // remove import statement
-    .replace(/\nimport .*$/, '')
+    .replace(RE_IMPORT_STATEMENT, '')
     // remove interface or namespace lines with only the name
-    .replace(/^(interface|namespace) \w+$/gm, '')
+    .replace(RE_INTERFACE_NAMESPACE, '')
     .trim()
 
   // Add `type` or `function` keyword if needed
-  if (content.match(regexType))
+  if (regexType.test(content))
     content = `type ${content}`
-  else if (content.match(regexFunction))
+  else if (regexFunction.test(content))
     content = `function ${content}`
 
   return content

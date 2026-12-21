@@ -1,8 +1,8 @@
 import type { ShikiTransformer } from '@shikijs/types'
-import type { MatchAlgorithmOptions } from '../shared/notation-transformer'
+import type { NotationTransformerOptions } from '../shared/notation-transformer'
 import { transformerNotationMap } from './notation-map'
 
-export interface TransformerNotationHighlightOptions extends MatchAlgorithmOptions {
+export interface TransformerNotationHighlightOptions extends NotationTransformerOptions {
   /**
    * Class for highlighted lines
    */
@@ -11,6 +11,10 @@ export interface TransformerNotationHighlightOptions extends MatchAlgorithmOptio
    * Class added to the root element when the code has highlighted lines
    */
   classActivePre?: string
+  /**
+   * Class added to the <code> element when the code has highlighted lines
+   */
+  classActiveCode?: string
 }
 
 /**
@@ -22,6 +26,7 @@ export function transformerNotationHighlight(
   const {
     classActiveLine = 'highlighted',
     classActivePre = 'has-highlighted',
+    classActiveCode,
   } = options
 
   return transformerNotationMap(
@@ -31,7 +36,9 @@ export function transformerNotationHighlight(
         hl: classActiveLine,
       },
       classActivePre,
+      classActiveCode,
       matchAlgorithm: options.matchAlgorithm,
+      removeEmptyLines: options.removeEmptyLines,
     },
     '@shikijs/transformers:notation-highlight',
   )

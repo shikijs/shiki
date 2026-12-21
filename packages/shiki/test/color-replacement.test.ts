@@ -1,30 +1,8 @@
 import type { ThemeRegistrationResolved } from '../src'
 import { expect, it } from 'vitest'
-import { codeToHtml, resolveColorReplacements } from '../src'
+import { codeToHtml } from '../src'
 
-it('resolveColorReplacements', async () => {
-  expect(resolveColorReplacements('nord', {
-    colorReplacements: {
-      '#000000': '#ffffff',
-      'nord': {
-        '#000000': '#222222',
-        '#abcabc': '#defdef',
-        '#ffffff': '#111111',
-      },
-      'other': {
-        '#000000': '#444444',
-        '#ffffff': '#333333',
-      },
-      '#ffffff': '#000000',
-    },
-  })).toEqual(
-    {
-      '#abcabc': '#defdef',
-      '#000000': '#222222',
-      '#ffffff': '#000000',
-    },
-  )
-})
+const RE_GT = />/g
 
 it('flat colorReplacements', async () => {
   const result = await codeToHtml('console.log("hi")', {
@@ -42,7 +20,7 @@ it('flat colorReplacements', async () => {
   expect(result).toContain('var(---replaced-1)')
   expect(result).toContain('var(---replaced-2)')
 
-  expect(result.replace(/>/g, '>\n'))
+  expect(result.replace(RE_GT, '>\n'))
     .toMatchInlineSnapshot(`
       "<pre class="shiki shiki-themes vitesse-light material-theme-palenight" style="background-color:#ffffff;--shiki-dark-bg:#292D3E;color:var(---replaced-1);--shiki-dark:#babed8" tabindex="0">
       <code>
@@ -89,7 +67,10 @@ it('scoped colorReplacements', async () => {
     name: 'custom-light',
     type: 'light',
     settings: [
-      { scope: 'string', settings: { foreground: '#a3be8c' } },
+      {
+        scope: 'string',
+        settings: { foreground: '#a3be8c' },
+      },
     ],
     fg: '#393a34',
     bg: '#b07d48',
@@ -123,7 +104,7 @@ it('scoped colorReplacements', async () => {
   expect(result).toContain('var(---replaced-3)')
   expect(result).toContain('var(---replaced-4)')
 
-  expect(result.replace(/>/g, '>\n'))
+  expect(result.replace(RE_GT, '>\n'))
     .toMatchInlineSnapshot(`
       "<pre class="shiki shiki-themes custom-light custom-dark" style="background-color:var(---replaced-3);--shiki-dark-bg:var(---replaced-1);color:var(---replaced-4);--shiki-dark:var(---replaced-4)" tabindex="0">
       <code>

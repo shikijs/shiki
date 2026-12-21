@@ -1,6 +1,5 @@
 /* eslint-disable node/prefer-global/process */
 import type { ShikiTransformer } from 'shiki'
-import type { TwoslashExecuteOptions, TwoslashReturn } from 'twoslash'
 import type { VitePressPluginTwoslashOptions } from './types'
 import { createTransformerFactory } from '@shikijs/twoslash/core'
 import { removeTwoslashNotations } from 'twoslash'
@@ -10,6 +9,10 @@ import { rendererFloatingVue } from './renderer-floating-vue'
 export * from './renderer-floating-vue'
 export * from './types'
 
+const RE_NEWLINE = /\n/g
+const RE_TWOSLASH = /\btwoslash\b/
+const RE_LEFT_BRACE = /\{/g
+
 /**
  * Create a Shiki transformer for VitePress to enable twoslash integration
  *
@@ -18,40 +21,31 @@ export * from './types'
 export function transformerTwoslash(options: VitePressPluginTwoslashOptions = {}): ShikiTransformer {
   const {
     explicitTrigger = true,
-    typesCache,
   } = options
 
-  const onError = (error: any, code: string): void => {
+  const onError = (error: any, code: string): string | void => {
     const isCI = typeof process !== 'undefined' && process?.env?.CI
     const isDev = typeof process !== 'undefined' && process?.env?.NODE_ENV === 'development'
     const shouldThrow = (options.throws || isCI || !isDev) && options.throws !== false
-    console.error(`\n\n--------\nTwoslash error in code:\n--------\n${code.split(/\n/g).slice(0, 15).join('\n').trim()}\n--------\n`)
+    console.error(`\n\n--------\nTwoslash error in code:\n--------\n${code.split(RE_NEWLINE).slice(0, 15).join('\n').trim()}\n--------\n`)
     if (shouldThrow)
       throw error
     else
       console.error(error)
-    removeTwoslashNotations(code)
+    return removeTwoslashNotations(code)
   }
 
-  const defaultTwoslasher = createTwoslasher(options.twoslashOptions)
-
-  let twoslasher = defaultTwoslasher
-  // Wrap twoslasher with cache when `resultCache` is provided
-  if (typesCache) {
-    twoslasher = ((code: string, extension?: string, options?: TwoslashExecuteOptions): TwoslashReturn => {
-      const cached = typesCache.read(code) // Restore cache
-      if (cached)
-        return cached
-
-      const twoslashResult = defaultTwoslasher(code, extension, options)
-      typesCache.write(code, twoslashResult)
-      return twoslashResult
-    }) as typeof defaultTwoslasher
-    twoslasher.getCacheMap = defaultTwoslasher.getCacheMap
-  }
-
-  const twoslash = createTransformerFactory(twoslasher)({
-    langs: ['ts', 'tsx', 'js', 'jsx', 'json', 'vue'],
+  const twoslash = createTransformerFactory(
+    createTwoslasher(options.twoslashOptions),
+  )({
+    langs: [
+      'ts',
+      'tsx',
+      'js',
+      'jsx',
+      'json',
+      'vue',
+    ],
     renderer: rendererFloatingVue(options),
     onTwoslashError: onError,
     onShikiError: onError,
@@ -61,9 +55,7 @@ export function transformerTwoslash(options: VitePressPluginTwoslashOptions = {}
 
   const trigger = explicitTrigger instanceof RegExp
     ? explicitTrigger
-    : /\btwoslash\b/
-
-  typesCache?.init?.()
+    : RE_TWOSLASH
 
   return {
     ...twoslash,
@@ -84,7 +76,7 @@ export function transformerTwoslash(options: VitePressPluginTwoslashOptions = {}
     },
     postprocess(html) {
       if (this.meta.twoslash)
-        return html.replace(/\{/g, '&#123;')
+        return html.replace(RE_LEFT_BRACE, '&#123;')
     },
   }
 }

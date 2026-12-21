@@ -3,6 +3,7 @@ import type { ToRegExpOptions } from 'oniguruma-to-es'
 import type { JavaScriptRegexScannerOptions } from './scanner'
 import { toRegExp } from 'oniguruma-to-es'
 import { JavaScriptScanner } from './scanner'
+import { createJavaScriptEngineString } from './string'
 
 export interface JavaScriptRegexEngineOptions extends JavaScriptRegexScannerOptions {
   /**
@@ -62,23 +63,17 @@ export function defaultJavaScriptRegexConstructor(pattern: string, options?: ToR
  * Set `forgiving` to `true` to ignore these errors and skip any unsupported or invalid patterns.
  */
 export function createJavaScriptRegexEngine(options: JavaScriptRegexEngineOptions = {}): RegexEngine {
-  const _options: JavaScriptRegexEngineOptions = Object.assign(
-    {
-      target: 'auto',
-      cache: new Map(),
-    },
-    options,
-  )
+  const _options: JavaScriptRegexEngineOptions = {
+    target: 'auto',
+    cache: new Map(),
+    ...options,
+  }
   _options.regexConstructor ||= pattern => defaultJavaScriptRegexConstructor(pattern, { target: _options.target })
 
   return {
     createScanner(patterns) {
       return new JavaScriptScanner(patterns, _options)
     },
-    createString(s: string) {
-      return {
-        content: s,
-      }
-    },
+    createString: createJavaScriptEngineString,
   }
 }

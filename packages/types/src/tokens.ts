@@ -124,6 +124,14 @@ export interface TokenBase {
    */
   offset: number
   /**
+   * The type of the token
+   * 0 - other
+   * 1 - comment
+   * 2 - string
+   * 3 - regex
+   */
+  type?: number
+  /**
    * Explanation of
    *
    * - token text's matching scopes
@@ -173,7 +181,7 @@ export interface TokenizeWithThemeOptions {
    *
    * @default false
    */
-  includeExplanation?: boolean | 'scopeName'
+  includeExplanation?: boolean | 'scopeName' | 'tokenType'
 
   /**
    * A map of color names to new color values.
@@ -186,6 +194,7 @@ export interface TokenizeWithThemeOptions {
 
   /**
    * Lines above this length will not be tokenized for performance reasons.
+   * Such lines are returned as a single token with no color.
    *
    * @default 0 (no limit)
    */
@@ -193,6 +202,14 @@ export interface TokenizeWithThemeOptions {
 
   /**
    * Time limit in milliseconds for tokenizing a single line.
+   *
+   * When the limit is reached, tokenization stops early for that line without raising an error or
+   * warning, and the remainder of the line is not further tokenized. Because the incomplete grammar
+   * rule stack is carried forward, multi-line constructs on the timed-out line can affect later lines.
+   * The limit is wall-clock time, so a busy machine can reach it on lines that are normally fast.
+   *
+   * Set to `0` to disable the limit. Some grammars get much slower as a line gets longer,
+   * so without a limit a very long line (for example minified code) can take seconds.
    *
    * @default 500 (0.5s)
    */
@@ -242,7 +259,7 @@ export interface TokensResult {
    * Custom style string to be applied to the root `<pre>` element.
    * When specified, `fg` and `bg` will be ignored.
    */
-  rootStyle?: string
+  rootStyle?: string | false
 
   /**
    * The last grammar state of the code snippet.

@@ -16,6 +16,7 @@ describe('explicitTrigger', async () => {
     ['foo colorize-brackets bar'],
     ['colorize-brackets bar'],
   ]
+
   it.each(validMetaStrings)('should colorize brackets for meta string "%s"', (meta) => {
     const code = 'let values: number[] = [1, 2, 3];'
     expect(
@@ -24,7 +25,9 @@ describe('explicitTrigger', async () => {
         theme,
         transformers: [
           transformerColorizedBrackets({
-            themes: { 'dark-plus': ['Y', 'P', 'B', 'R'] },
+            themes: {
+              'dark-plus': ['Y', 'P', 'B', 'R'],
+            },
             explicitTrigger: true,
           }),
         ],
@@ -46,7 +49,9 @@ describe('explicitTrigger', async () => {
         theme,
         transformers: [
           transformerColorizedBrackets({
-            themes: { 'dark-plus': ['Y', 'P', 'B', 'R'] },
+            themes: {
+              'dark-plus': ['Y', 'P', 'B', 'R'],
+            },
             explicitTrigger: true,
           }),
         ],

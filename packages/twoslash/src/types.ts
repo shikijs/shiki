@@ -1,4 +1,4 @@
-import type { CodeToHastOptions, ShikiTransformerContext } from '@shikijs/types'
+import type { CodeToHastOptions, ShikiTransformerContext, ShikiTransformerContextCommon, ShikiTransformerContextMeta } from '@shikijs/types'
 import type { Element, ElementContent, Text } from 'hast'
 import type {
   NodeCompletion,
@@ -27,6 +27,30 @@ declare module '@shikijs/core' {
   }
 }
 
+export interface TwoslashTypesCache {
+  /**
+   * On initialization
+   */
+  init?: () => void
+
+  preprocess?: (code: string, lang?: string, options?: TwoslashExecuteOptions, meta?: ShikiTransformerContextMeta) => string | void
+
+  /**
+   * Read cached result
+   *
+   * @param code Source code
+   */
+  read: (code: string, lang?: string, options?: TwoslashExecuteOptions, meta?: ShikiTransformerContextMeta) => TwoslashShikiReturn | null
+
+  /**
+   * Save result to cache
+   *
+   * @param code Source code
+   * @param data Twoslash data
+   */
+  write: (code: string, data: TwoslashShikiReturn, lang?: string, options?: TwoslashExecuteOptions, meta?: ShikiTransformerContextMeta) => void
+}
+
 export interface TransformerTwoslashOptions {
   /**
    * Languages to apply this transformer to
@@ -52,7 +76,7 @@ export interface TransformerTwoslashOptions {
    * Custom filter function to apply this transformer to
    * When specified, `langs`, `explicitTrigger`, and `disableTriggers` will be ignored
    */
-  filter?: (lang: string, code: string, options: CodeToHastOptions) => boolean
+  filter?: (lang: string, code: string, options: CodeToHastOptions, context?: ShikiTransformerContextCommon) => boolean
   /**
    * Custom instance of twoslasher function
    */
@@ -86,6 +110,23 @@ export interface TransformerTwoslashOptions {
    * When specified, `throws` will be ignored
    */
   onShikiError?: (error: unknown, code: string, lang: string) => void
+
+  /**
+   * The options for caching resolved types
+   *
+   * @example
+   * ```ts
+   * import { transformerTwoslash } from '@shikijs/vitepress-twoslash'
+   * import { createFileSystemTypesCache } from '@shikijs/vitepress-twoslash/cache-fs'
+   *
+   * transformerTwoslash({
+   *   typesCache: createFileSystemTypesCache({
+   *     dir: './my-cache-dir'
+   *   })
+   * })
+   * ```
+   */
+  typesCache?: TwoslashTypesCache
 }
 
 export interface TwoslashRenderer {
