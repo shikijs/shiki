@@ -294,6 +294,7 @@ export function rendererRich(options: RendererRichOptions = {}): TwoslashRendere
       data: undefined,
       meta: {},
       transformers: [],
+      decorations: [],
       lang,
       structure: content.trim().includes('\n')
         ? 'classic'

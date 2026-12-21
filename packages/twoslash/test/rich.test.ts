@@ -234,6 +234,75 @@ Number.parseInt(todo.title, 10);
     .toMatchFileSnapshot('./out/rich/line-query.html')
 })
 
+// https://github.com/shikijs/shiki/issues/990
+// https://github.com/shikijs/shiki/pull/1174
+it('works with decorations added by other transformers', async () => {
+  const code = `
+const foo = 1
+const bar = 2
+const baz = 3
+const target = foo + bar + baz
+//    ^?
+`.trim()
+
+  const html = await codeToHtml(code, {
+    lang: 'ts',
+    theme: 'vitesse-dark',
+    transformers: [
+      {
+        name: 'test:meta-word-highlight',
+        preprocess(code, options) {
+          const index = code.indexOf('target')
+          options.decorations ||= []
+          options.decorations.push({
+            start: index,
+            end: index + 'target'.length,
+            properties: { class: 'highlighted-word' },
+          })
+        },
+      },
+      transformerTwoslash({
+        explicitTrigger: true,
+        renderer: rendererRich(),
+      }),
+    ],
+    meta: {
+      __raw: '/target/ twoslash',
+    },
+  })
+
+  expect(html).toContain('highlighted-word')
+  expect(html).toContain('twoslash-popup-container')
+  // Outer decorations must not leak into highlighted popup code
+  const popupCode = html.match(/<code class="twoslash-popup-code">.*?<\/code>/s)?.[0]
+  expect(popupCode).toBeTruthy()
+  expect(popupCode).not.toContain('highlighted-word')
+})
+
+it('works with decorations after a twoslash hover token on the same line', async () => {
+  const code = 'let a = 1; a'
+
+  const html = await codeToHtml(code, {
+    lang: 'ts',
+    theme: 'vitesse-dark',
+    decorations: [
+      {
+        start: { line: 0, character: 11 },
+        end: { line: 0, character: 12 },
+        properties: { class: 'highlighted-word' },
+      },
+    ],
+    transformers: [
+      transformerTwoslash({
+        renderer: rendererRich(),
+      }),
+    ],
+  })
+
+  expect(html).toContain('highlighted-word')
+  expect(html).toContain('twoslash-popup-container')
+})
+
 function createCachingRenderer(): ReturnType<typeof rendererRich> {
   return rendererRich({
     hast: {
