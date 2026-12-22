@@ -7,3 +7,6 @@ function first<T>(array: T[]): T | undefined {
 
 first<number>([1, 2, 3]);
 //   Y      YYP       PY @colors
+
+const f = <T,>(x: T) => x;
+//        Y  YY    Y @colors
