@@ -1064,10 +1064,21 @@ Renders (with UnoCSS Icons & custom CSS rules):
 Options:
 
 - `class`: Additional class(es) added to the inlay element (`string | string[]`). Ignored when `getElementProps` is provided. Default `'shiki-inlay-iconify'`.
-- `prefix`: Icon name prefixes to match (`readonly string[]`). Default `['i-', '']`.
+- `prefix`: Icon name prefixes to match (`readonly string[]`). With an empty prefix, only the `collection:icon` form is matched. Default `['i-', '']`.
 - `elementTag`: Tag name for the inlay element. Default `'span'`.
 - `collections`: Iconify collection prefixes to match (`readonly string[]`). Defaults to `defaultCollections`.
-- `getElementProps`: Custom `(name: string) => Record<string, string> | undefined | null` callback to customize the inlay element attributes, or return `undefined` / `null` to skip an icon.
+- `getElementProps`: Custom `(name: string, parsed: { collection: string, icon: string }) => Record<string, string> | undefined | null` callback to customize the inlay element attributes, or return `undefined` / `null` to skip an icon.
+
+For example, to render the icons from the [Iconify API](https://iconify.design/docs/api/svg.html) without UnoCSS:
+
+```ts
+transformerInlayIconify({
+  getElementProps: (name, { collection, icon }) => ({
+    class: 'shiki-inlay-iconify',
+    style: `background: url(https://api.iconify.design/${collection}/${icon}.svg) center / contain no-repeat`,
+  }),
+})
+```
 
 ::: details Example CSS
 

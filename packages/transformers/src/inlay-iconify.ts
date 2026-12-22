@@ -9,6 +9,17 @@ function escapeRegExp(str: string): string {
   return str.replace(RE_ESCAPE_SPECIAL, '\\$&')
 }
 
+export interface ParsedIconName {
+  /**
+   * The Iconify collection, e.g. `simple-icons` for `i-simple-icons-github`
+   */
+  collection: string
+  /**
+   * The icon name within the collection, e.g. `github` for `i-simple-icons-github`
+   */
+  icon: string
+}
+
 export interface TransformerInlayIconifyOptions {
   /**
    * Additional class to be added to the inlay element.
@@ -19,6 +30,9 @@ export interface TransformerInlayIconifyOptions {
   class?: string | string[]
   /**
    * The prefix of the icon name.
+   *
+   * With an empty prefix, only the `collection:icon` form is matched, as
+   * `collection-icon` is ambiguous with regular words and class names (e.g. `ps-4`).
    *
    * @default ['i-', '']
    */
@@ -34,8 +48,9 @@ export interface TransformerInlayIconifyOptions {
    * Returns `undefined` or `null` to skip the inlay element.
    *
    * @param name The icon name, raw
+   * @param parsed The collection and icon parsed from the name
    */
-  getElementProps?: (name: string) => Record<string, string> | undefined | null
+  getElementProps?: (name: string, parsed: ParsedIconName) => Record<string, string> | undefined | null
   /**
    * The collections to be matched.
    *
@@ -48,6 +63,14 @@ export interface IconUsage {
   start: number
   end: number
   name: string
+  /**
+   * Set when the regex has a `collection` named group.
+   */
+  collection?: string
+  /**
+   * Set when the regex has an `icon` named group.
+   */
+  icon?: string
 }
 
 /**
@@ -69,19 +92,35 @@ export function transformerInlayIconify(
     class: [name, ...extraClasses].join(' '),
   }))
 
-  const sortedPrefix = [...prefix]
+  const sortedPrefix = prefix
+    .filter(Boolean)
     .sort((a, b) => b.length - a.length)
     .map(escapeRegExp)
   const sortedCollections = [...collections]
     .sort((a, b) => b.length - a.length)
     .map(escapeRegExp)
+    .join('|')
 
-  const regex = sortedCollections.length
-    ? new RegExp(
-        `\\b(?:${sortedPrefix.join('|')})(?:${sortedCollections.join('|')})[:-][-\\w.]+\\b`,
+  const hasEmptyPrefix = prefix.includes('')
+
+  let regex: RegExp | null = null
+  if (sortedCollections) {
+    if (sortedPrefix.length) {
+      // Without a prefix, require a colon followed by a valid icon name to avoid backtracking
+      if (hasEmptyPrefix)
+        sortedPrefix.push(`(?=(?:${sortedCollections}):[-\\w.]+\\b)`)
+      regex = new RegExp(
+        `\\b(?:${sortedPrefix.join('|')})(?<collection>${sortedCollections})[:-](?<icon>[-\\w.]+)\\b`,
         'g',
       )
-    : null
+    }
+    else if (hasEmptyPrefix) {
+      regex = new RegExp(
+        `\\b(?<collection>${sortedCollections}):(?<icon>[-\\w.]+)\\b`,
+        'g',
+      )
+    }
+  }
 
   return {
     name: '@shikijs/transformers:inlay-iconify',
@@ -93,7 +132,10 @@ export function transformerInlayIconify(
       const decorations: DecorationItem[] = []
 
       for (const usage of usages) {
-        const properties = getElementProps(usage.name)
+        const properties = getElementProps(usage.name, {
+          collection: usage.collection!,
+          icon: usage.icon!,
+        })
         if (!properties)
           continue
         decorations.push({
@@ -129,7 +171,12 @@ export function detectIconUsage(code: string, regex: RegExp): IconUsage[] {
     const name = match[0]
     const start = match.index
     const end = start + name.length
-    usages.push({ start, end, name })
+    const usage: IconUsage = { start, end, name }
+    if (match.groups?.collection !== undefined)
+      usage.collection = match.groups.collection
+    if (match.groups?.icon !== undefined)
+      usage.icon = match.groups.icon
+    usages.push(usage)
   }
 
   return usages
