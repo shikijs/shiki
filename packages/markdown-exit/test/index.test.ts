@@ -94,3 +94,23 @@ it('run for default language', { timeout: 10_000 }, async () => {
 
   await expect(result).toMatchFileSnapshot('./fixtures/c.out.html')
 })
+
+it('accepts structural markdown-exit v1/v2 compatible instances', { timeout: 10_000 }, async () => {
+  interface MarkdownExitV1Shape {
+    options: {
+      highlight: ((str: string, lang: string, attrs: string, env: Record<string, any>) => string | Promise<string>) | null
+    }
+  }
+
+  const mdV1: MarkdownExitV1Shape = {
+    options: { highlight: null },
+  }
+  using shiki = await createHighlighter({
+    langs: ['js'],
+    themes: ['vitesse-light'],
+  })
+
+  fromHighlighter(shiki, { theme: 'vitesse-light' })(mdV1)
+  expect(typeof mdV1.options.highlight).toBe('function')
+  expect(mdV1.options.highlight?.('const a = 1\n', 'js', '', {})).toContain('<code class="language-js">')
+})

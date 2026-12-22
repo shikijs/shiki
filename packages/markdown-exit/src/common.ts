@@ -7,6 +7,12 @@ import type {
   TransformerOptions,
 } from 'shiki'
 
+export interface MarkdownExitLike {
+  options: {
+    highlight?: ((str: string, lang: string, attrs: string, env: any) => string | Promise<string>) | null
+  }
+}
+
 export interface MarkdownExitShikiExtraOptions {
   /**
    * Custom meta string parser
