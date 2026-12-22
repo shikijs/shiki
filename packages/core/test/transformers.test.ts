@@ -81,3 +81,42 @@ it('transformers order: pre, builtin, normal, post', async () => {
 
   expect(seen).toEqual({ pre: 1, normal: 2, post: 2 })
 })
+
+it('preserves following sibling tokens when a wrapper decoration transform mutates el.children', async () => {
+  using shiki = await createHighlighterCore({
+    themes: [
+      import('@shikijs/themes/vitesse-light'),
+    ],
+    langs: [
+      import('@shikijs/langs/javascript'),
+    ],
+    engine: createJavaScriptRegexEngine(),
+  })
+
+  const code = `const icon = "i-carbon:car"`
+  const start = code.indexOf('i-carbon:car')
+  const end = start + 'i-carbon:car'.length
+
+  const html = shiki.codeToHtml(code, {
+    lang: 'js',
+    theme: 'vitesse-light',
+    decorations: [
+      {
+        start,
+        end,
+        alwaysWrap: true,
+        transform(el) {
+          el.children.unshift({
+            type: 'element',
+            tagName: 'span',
+            properties: { class: 'inlay' },
+            children: [],
+          })
+        },
+      },
+    ],
+  })
+
+  expect(html).toContain('<span class="inlay"></span>')
+  expect(html.replace(/<[^>]+>/g, '')).toBe(code)
+})
