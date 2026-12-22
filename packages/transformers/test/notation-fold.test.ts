@@ -1332,5 +1332,197 @@ describe('transformerNotationFold', () => {
     })
     expect(escapedHtml).not.toContain('<details')
     expect(escapedHtml).toContain('[!code fold:start] Escaped')
+
+    // Fold whose only inner line is removed by a subsequent notation transformer
+    const emptiedByOther = getCodeInfo(await codeToHast([
+      'const before = 1',
+      '// [!code fold:start] Emptied',
+      '// [!code highlight]',
+      '// [!code fold:end]',
+      'const after = 2',
+    ].join('\n'), {
+      lang: 'ts',
+      theme: 'github-dark',
+      transformers: [
+        transformerNotationFold(),
+        transformerNotationHighlight(),
+      ],
+    }))
+    expect(emptiedByOther.preClasses).not.toContain('has-fold')
+    expect(emptiedByOther.tree.filter(n => n.type === 'details')).toHaveLength(0)
+  })
+
+  it('handles inline JSX, inline multi-token comments, unclosed #region, and partial cross-overlapping folds', async () => {
+    // Inline JSX fold comment
+    const inlineJsx = getCodeInfo(await codeToHast([
+      '<div>',
+      '  hello {/* [!code fold:start] InlineJSX */}',
+      '  world {/* [!code fold:end] */}',
+      '</div>',
+    ].join('\n'), {
+      lang: 'jsx',
+      theme: 'vitesse-dark',
+      transformers: [
+        transformerNotationFold(),
+      ],
+    }))
+    expect(inlineJsx.tree).toEqual([
+      {
+        type: 'line',
+        classes: ['line'],
+        text: '<div>',
+      },
+      {
+        type: 'details',
+        classes: ['fold'],
+        open: true,
+        summaryClasses: ['fold-summary'],
+        label: 'InlineJSX',
+        children: [
+          {
+            type: 'line',
+            classes: ['line'],
+            text: '  hello ',
+          },
+          { type: 'newline' },
+          {
+            type: 'line',
+            classes: ['line'],
+            text: '  world ',
+          },
+        ],
+      },
+      {
+        type: 'line',
+        classes: ['line'],
+        text: '</div>',
+      },
+    ])
+
+    // Inline multi-token comments (rose-pine) both emptied and with remaining notation
+    using highlighter = await createHighlighter({
+      themes: ['rose-pine'],
+      langs: ['javascript', 'python'],
+    })
+
+    const inlineRosePine = getCodeInfo(highlighter.codeToHast([
+      'const a = 1 // [!code highlight] [!code fold:start] Rose',
+      'const b = 2 // [!code fold:end]',
+    ].join('\n'), {
+      lang: 'javascript',
+      theme: 'rose-pine',
+      transformers: [
+        transformerNotationFold(),
+        transformerNotationHighlight(),
+      ],
+    }))
+    expect(inlineRosePine.tree).toEqual([
+      {
+        type: 'details',
+        classes: ['fold'],
+        open: true,
+        summaryClasses: ['fold-summary'],
+        label: 'Rose',
+        children: [
+          {
+            type: 'line',
+            classes: ['line', 'highlighted'],
+            text: 'const a = 1',
+          },
+          { type: 'newline' },
+          {
+            type: 'line',
+            classes: ['line'],
+            text: 'const b = 2',
+          },
+        ],
+      },
+    ])
+
+    // Multi-token #region in Python with rose-pine + unclosed #region clamping to EOF
+    const unclosedRegion = getCodeInfo(highlighter.codeToHast([
+      '#region Tail',
+      'x = 1',
+      'y = 2',
+    ].join('\n'), {
+      lang: 'python',
+      theme: 'rose-pine',
+      transformers: [
+        transformerNotationFold(),
+      ],
+    }))
+    expect(unclosedRegion.tree).toEqual([
+      {
+        type: 'details',
+        classes: ['fold'],
+        open: true,
+        summaryClasses: ['fold-summary'],
+        label: 'Tail',
+        children: [
+          {
+            type: 'line',
+            classes: ['line'],
+            text: 'x = 1',
+          },
+          { type: 'newline' },
+          {
+            type: 'line',
+            classes: ['line'],
+            text: 'y = 2',
+          },
+        ],
+      },
+    ])
+
+    // Partial cross-overlapping folds clamp inner fold to parent boundary without losing lines
+    const crossOverlap = getCodeInfo(await codeToHast([
+      '// [!code fold:start] Outer',
+      'const a = 1',
+      '// [!code fold:5] Inner',
+      'const b = 2',
+      '// [!code fold:end]',
+      'const c = 3',
+    ].join('\n'), {
+      lang: 'ts',
+      theme: 'github-dark',
+      transformers: [
+        transformerNotationFold(),
+      ],
+    }))
+    expect(crossOverlap.tree).toEqual([
+      {
+        type: 'details',
+        classes: ['fold'],
+        open: true,
+        summaryClasses: ['fold-summary'],
+        label: 'Outer',
+        children: [
+          {
+            type: 'line',
+            classes: ['line'],
+            text: 'const a = 1',
+          },
+          {
+            type: 'details',
+            classes: ['fold'],
+            open: true,
+            summaryClasses: ['fold-summary'],
+            label: 'Inner',
+            children: [
+              {
+                type: 'line',
+                classes: ['line'],
+                text: 'const b = 2',
+              },
+            ],
+          },
+        ],
+      },
+      {
+        type: 'line',
+        classes: ['line'],
+        text: 'const c = 3',
+      },
+    ])
   })
 })
