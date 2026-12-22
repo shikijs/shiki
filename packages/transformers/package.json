@@ -18,7 +18,8 @@
   ],
   "sideEffects": false,
   "exports": {
-    ".": "./dist/index.mjs"
+    ".": "./dist/index.mjs",
+    "./color-highlight": "./dist/color-highlight.mjs"
   },
   "main": "./dist/index.mjs",
   "module": "./dist/index.mjs",
@@ -34,8 +35,19 @@
     "dev": "tsdown --watch",
     "prepublishOnly": "nr build"
   },
+  "peerDependencies": {
+    "colorjs.io": "^0.6.0 || ^0.7.0"
+  },
+  "peerDependenciesMeta": {
+    "colorjs.io": {
+      "optional": true
+    }
+  },
   "dependencies": {
     "@shikijs/core": "workspace:*",
     "@shikijs/types": "workspace:*"
+  },
+  "devDependencies": {
+    "colorjs.io": "catalog:integrations"
   }
 }

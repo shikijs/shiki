@@ -23,3 +23,7 @@
   transformerRenderLineNumber: function
   transformerRenderWhitespace: function
   transformerStyleToClass: function
+./color-highlight:
+  defaultGetForegroundColor: function
+  detectColorUsage: function
+  transformerColorHighlight: function

@@ -764,3 +764,77 @@ Will renders:
 const x = 1
 const y = 2
 ```
+
+---
+
+### `transformerColorHighlight`
+
+Highlight color literals inline with matching background colors and contrast-adjusted foreground colors. Supports hex codes (`#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`), CSS color functions (`rgb()`, `rgba()`, `hsl()`, `hsla()`, `hwb()`, `lab()`, `lch()`, `oklab()`, `oklch()`), and CSS named colors in CSS-like languages (`css`, `less`, `scss`, `sass`, `stylus`).
+
+Because this transformer depends on [`colorjs.io`](https://colorjs.io/) for color parsing and luminance calculation, it is exported from a dedicated subpath `@shikijs/transformers/color-highlight` with `colorjs.io` as an optional peer dependency.
+
+Install `colorjs.io` alongside `@shikijs/transformers`:
+
+::: code-group
+
+```sh [npm]
+npm i -D @shikijs/transformers colorjs.io
+```
+
+```sh [yarn]
+yarn add -D @shikijs/transformers colorjs.io
+```
+
+```sh [pnpm]
+pnpm add -D @shikijs/transformers colorjs.io
+```
+
+```sh [bun]
+bun add -D @shikijs/transformers colorjs.io
+```
+
+```sh [deno]
+deno add npm:@shikijs/transformers npm:colorjs.io
+```
+
+:::
+
+```ts
+import { transformerColorHighlight } from '@shikijs/transformers/color-highlight'
+import { codeToHtml } from 'shiki'
+
+const html = await codeToHtml(code, {
+  lang: 'css',
+  theme: 'vitesse-dark',
+  transformers: [
+    transformerColorHighlight(), // [!code highlight]
+  ],
+})
+```
+
+Options:
+
+- `getForegroundColor`: Custom function `(color: string) => string | null` to determine the foreground color for a matched background color. Return `null` to skip highlighting a color. Defaults to `defaultGetForegroundColor`, which uses `colorjs.io` to pick `'#000000'`, `'#ffffff'`, or `'inherit'` (for colors with `alpha <= 0.3`).
+- `htmlStyle`: Custom inline styles applied to highlighted color spans. Default `{ display: 'inline-block', padding: '0 0.15em', margin: '0 -0.15em', 'border-radius': '0.2em' }`.
+
+For example, customizing styles or skipping specific colors:
+
+```ts
+import {
+  defaultGetForegroundColor,
+  transformerColorHighlight,
+} from '@shikijs/transformers/color-highlight'
+
+transformerColorHighlight({
+  getForegroundColor(color) {
+    if (color === 'transparent')
+      return null
+    return defaultGetForegroundColor(color)
+  },
+  htmlStyle: {
+    'display': 'inline-block',
+    'padding': '0 0.2em',
+    'border-radius': '0.25em',
+  },
+})
+```

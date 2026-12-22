@@ -3,11 +3,14 @@ import { defineConfig } from 'tsdown'
 export default defineConfig({
   entry: [
     'src/index.ts',
+    'src/color-highlight.ts',
   ],
   dts: {
     compilerOptions: {
       paths: {},
     },
   },
-  external: ['hast'],
+  deps: {
+    neverBundle: ['hast', 'colorjs.io'],
+  },
 })
