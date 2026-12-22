@@ -1,13 +1,12 @@
-import type { MarkdownExit } from 'markdown-exit'
 import type { CodeToHastOptions, ShikiTransformer } from 'shiki'
-import type { MarkdownExitShikiSetupOptions } from './common'
+import type { MarkdownExitLike, MarkdownExitShikiSetupOptions } from './common'
 import { codeToHtml as defaultCodeToHtml } from 'shiki'
 
-export type { MarkdownExitShikiExtraOptions, MarkdownExitShikiSetupOptions } from './common'
+export type { MarkdownExitLike, MarkdownExitShikiExtraOptions, MarkdownExitShikiSetupOptions } from './common'
 export * from './core'
 
 export function setupMarkdownExitAsync(
-  md: MarkdownExit,
+  md: MarkdownExitLike,
   codeToHtml: (code: string, options: CodeToHastOptions<any, any>) => Promise<string>,
   options: MarkdownExitShikiSetupOptions,
 ): void {
@@ -69,13 +68,13 @@ export function fromAsyncCodeToHtml(
   codeToHtml: (code: string, options: CodeToHastOptions<any, any>) => Promise<string>,
   options: MarkdownExitShikiSetupOptions,
 ) {
-  return function (md: MarkdownExit) {
+  return function (md: MarkdownExitLike) {
     setupMarkdownExitAsync(md, codeToHtml, options)
   }
 }
 
 export default function markdownExitShiki(options: MarkdownExitShikiSetupOptions) {
-  return function (md: MarkdownExit) {
+  return function (md: MarkdownExitLike) {
     setupMarkdownExitAsync(md, defaultCodeToHtml, options)
   }
 }

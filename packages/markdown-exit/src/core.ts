@@ -1,16 +1,15 @@
-import type { MarkdownExit } from 'markdown-exit'
 import type {
   CodeToHastOptions,
   HighlighterGeneric,
   ShikiTransformer,
 } from 'shiki'
-import type { MarkdownExitShikiSetupOptions } from './common'
+import type { MarkdownExitLike, MarkdownExitShikiSetupOptions } from './common'
 import { isSpecialLang } from 'shiki/core'
 
-export type { MarkdownExitShikiExtraOptions, MarkdownExitShikiSetupOptions } from './common'
+export type { MarkdownExitLike, MarkdownExitShikiExtraOptions, MarkdownExitShikiSetupOptions } from './common'
 
 export function setupMarkdownExit(
-  md: MarkdownExit,
+  md: MarkdownExitLike,
   highlighter: HighlighterGeneric<any, any>,
   options: MarkdownExitShikiSetupOptions,
 ): void {
@@ -70,7 +69,7 @@ export function fromHighlighter(
   highlighter: HighlighterGeneric<any, any>,
   options: MarkdownExitShikiSetupOptions,
 ) {
-  return function (md: MarkdownExit) {
+  return function (md: MarkdownExitLike) {
     setupMarkdownExit(md, highlighter, options)
   }
 }

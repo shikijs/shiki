@@ -4,7 +4,6 @@ minimumReleaseAgeExcludePrune: true
 minimumReleaseAgeExclude:
   - floating-vue@5.4.0
   - lz-string-es@1.0.0
-  - tm-grammars@1.33.0
   - tm-themes@1.12.13
 
 trustPolicy: no-downgrade
@@ -24,8 +23,8 @@ packages:
   - bench/*
 
 overrides:
-  rollup: ^4.67.3
-  semver: ^7.8.5
+  rollup: ^5.1.0
+  semver: ^7.8.6
 
 allowBuilds:
   esbuild: true
@@ -38,92 +37,92 @@ catalogs:
   bundling:
     '@babel/preset-react': ^7.29.7
     '@babel/preset-typescript': ^7.29.7
-    '@rollup/plugin-alias': ^6.0.1
-    '@rollup/plugin-babel': ^7.1.0
-    '@rollup/plugin-commonjs': ^29.0.3
-    '@rollup/plugin-json': ^6.1.0
-    '@rollup/plugin-node-resolve': ^16.0.3
-    '@rollup/plugin-replace': ^6.0.3
-    '@rollup/plugin-terser': ^1.0.2
-    '@sveltejs/vite-plugin-svelte': ^7.3.1
-    '@vitejs/plugin-react': ^6.1.2
-    '@vitejs/plugin-vue': ^6.0.10
-    babel-preset-solid: ^1.9.16
-    baseline-browser-mapping: ^2.11.34
+    '@rollup/plugin-alias': ^6.1.0
+    '@rollup/plugin-babel': ^7.2.1
+    '@rollup/plugin-commonjs': ^29.1.2
+    '@rollup/plugin-json': ^6.2.0
+    '@rollup/plugin-node-resolve': ^16.1.0
+    '@rollup/plugin-replace': ^6.1.0
+    '@rollup/plugin-terser': ^1.1.0
+    '@sveltejs/vite-plugin-svelte': ^7.3.3
+    '@vitejs/plugin-react': ^6.3.1
+    '@vitejs/plugin-vue': ^6.1.2
+    babel-preset-solid: ^1.9.19
+    baseline-browser-mapping: ^2.11.46
     esbuild: ^0.28.2
     pathe: ^2.0.3
-    rolldown-plugin-dts: ^0.29.0
-    rollup: ^4.67.3
+    rolldown-plugin-dts: ^0.31.3
+    rollup: ^5.1.0
     rollup-plugin-copy: ^3.5.0
     rollup-plugin-dts: ^6.5.1
     rollup-plugin-esbuild: ^6.2.1
-    tinyexec: ^1.3.1
-    tsdown: ^0.23.4
+    tinyexec: ^1.6.0
+    tsdown: ^0.23.11
     unbuild: ^3.6.1
-    vite: ^8.3.5
-    vite-plugin-solid: ^2.11.15
+    vite: ^8.4.4
+    vite-plugin-solid: ^2.11.17
   cli:
     '@antfu/eslint-config': ^10.0.0
     '@antfu/ni': ^30.6.0
     bumpp: ^12.3.0
-    eslint: ^10.14.0
+    eslint: ^10.17.0
     eslint-plugin-format: ^2.0.1
     jiti: ^2.7.0
-    lint-staged: ^17.6.0
-    pinia: ^4.1.0
-    pnpm: ^12.16.1
-    prettier: ^3.9.10
-    rimraf: ^6.1.3
+    lint-staged: ^17.7.1
+    pinia: ^4.1.1
+    pnpm: ^12.30.1
+    prettier: ^3.10.3
+    rimraf: ^6.1.6
     simple-git-hooks: ^2.14.0
     taze: ^21.3.0
-    tsx: ^4.23.15
-    turbo: ^2.11.10
+    tsx: ^4.23.16
+    turbo: ^2.11.17
     typescript: ^6.0.3
-    vue-tsc: ^3.3.14
-    wrangler: ^4.156.0
+    vue-tsc: ^3.4.4
+    wrangler: ^4.176.0
   docs:
     '@braintree/sanitize-url': ^7.1.2
-    '@unocss/reset': ^66.12.0
-    '@vueuse/core': ^15.0.0
-    cytoscape: ^3.34.4
+    '@unocss/reset': ^66.14.0
+    '@vueuse/core': ^15.1.0
+    cytoscape: ^3.35.1
     cytoscape-cose-bilkent: ^4.1.0
     dayjs: ^1.11.23
     debug: ^4.4.3
     floating-vue: ^5.4.0
     fuse.js: ^7.5.0
     modern-screenshot: ^4.7.0
-    unocss: ^66.12.0
+    unocss: ^66.14.0
     unplugin-vue-components: ^32.1.0
     vitepress: ^2.0.0-alpha.21
-    vitepress-plugin-group-icons: ^1.8.1
+    vitepress-plugin-group-icons: ^1.8.2
     vitepress-plugin-mermaid: ^2.0.17
-    vue: ^3.5.44
+    vue: ^3.5.48
   icons:
-    '@iconify-json/carbon': ^1.2.29
-    '@iconify-json/codicon': ^1.2.77
+    '@iconify-json/carbon': ^1.2.30
+    '@iconify-json/codicon': ^1.2.80
     '@iconify-json/ph': ^1.2.2
     '@iconify-json/svg-spinners': ^1.2.4
   inlined:
     '@antfu/utils': ^9.3.0
     ansi-sequence-parser: ^1.1.3
-    hast-util-from-html: ^2.0.3
-    hast-util-to-html: ^9.0.6
+    hast-util-from-html: ^2.1.0
+    hast-util-to-html: ^9.0.7
     hast-util-to-string: ^3.0.1
-    tm-grammars: ^1.33.0
+    tm-grammars: ^1.34.0
     tm-themes: ^1.12.13
     vscode-oniguruma: 1.7.0
   integrations:
     colorjs.io: ^0.7.1
     diff-match-patch-es: ^2.0.1
     lz-string-es: ^1.0.0
-    magic-string: ^1.4.5
-    markdown-exit: ^1.3.0
-    markdown-it: ^15.0.3
+    magic-string: ^1.5.2
+    markdown-exit: ^2.1.3
+    markdown-it: ^15.2.0
     markdown-it-async: ^2.2.0
     mdast-util-from-markdown: ^2.1.0
     mdast-util-gfm: ^3.1.0
-    mdast-util-to-hast: ^13.2.1
-    monaco-editor-core: ^0.57.0
+    mdast-util-to-hast: ^13.2.2
+    monaco-editor-core: ^0.58.0
     ohash: ^2.0.12
     react: ^19.3.1
     react-dom: ^19.3.1
@@ -132,30 +131,30 @@ catalogs:
     remark-parse: ^11.0.0
     remark-rehype: ^11.1.2
     solid-js: ^1.9.18
-    svelte: ^5.57.3
-    twoslash: ^0.3.9
-    twoslash-vue: ^0.3.9
+    svelte: ^5.63.0
+    twoslash: ^0.3.10
+    twoslash-vue: ^0.3.10
     unified: ^11.0.5
     unist-util-visit: ^5.2.0
   prod:
     '@shikijs/vscode-textmate': ^10.1.0
-    ansis: ^4.4.0
-    cac: ^7.1.0
+    ansis: ^4.6.0
+    cac: ^7.1.1
     oniguruma-to-es: ^4.3.6
   testing:
-    '@vitest/coverage-v8': ^5.0.5
+    '@vitest/coverage-v8': ^5.1.2
     fast-glob: ^3.3.3
     fs-extra: ^11.4.1
     happy-dom: ^21.0.4
-    js-yaml: ^5.5.0
-    vitest: ^5.0.5
+    js-yaml: ^5.6.1
+    vitest: ^5.1.2
     vitest-package-exports: ^1.2.0
   types:
     '@types/fs-extra': ^11.0.4
     '@types/hast': ^3.0.5
     '@types/markdown-it': ^14.2.0
     '@types/mdast': ^4.0.4
-    '@types/node': ^26.6.6
-    '@types/react': ^19.3.0
+    '@types/node': ^26.6.12
+    '@types/react': ^19.3.4
     '@types/react-dom': ^19.3.0
     '@types/unist': ^3.0.3
