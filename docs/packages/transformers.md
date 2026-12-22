@@ -60,7 +60,7 @@ const html = await codeToHtml(code, {
 
 ## Unstyled
 
-Transformers only apply classes and do not come with styles; you can provide your own CSS rules to style them properly. Built-in transformers stay headless, zero-JS, and inside `<pre><code>`. For custom patterns (such as language classes, code block titles, custom highlight variants, or UI widgets), see [Transformer Recipes](/guide/transformers#recipes) and [Built-in vs. Userland Transformers](/guide/transformers#built-in-vs-userland-transformers).
+By default, transformers only apply classes and do not inject runtime styles; you can provide your own CSS rules or import optional opt-in stylesheets where provided (such as `@shikijs/transformers/style-fold.css`). Built-in transformers stay headless, zero-JS, and inside `<pre><code>`. For custom patterns (such as language classes, code block titles, custom highlight variants, or UI widgets), see [Transformer Recipes](/guide/transformers#recipes) and [Built-in vs. Userland Transformers](/guide/transformers#built-in-vs-userland-transformers).
 
 ## Matching Algorithm
 
@@ -420,6 +420,14 @@ Options:
 - `matchAlgorithm`: `'v1' | 'v3'`. Default `'v3'`.
 - `removeEmptyLines`: whether standalone notation comment lines are removed. Default `true`.
 
+An optional VS Code / Monaco-inspired stylesheet is included and can be imported directly:
+
+```ts
+import '@shikijs/transformers/style-fold.css'
+```
+
+It exposes CSS custom properties for theming: `--shiki-fold-gutter`, `--shiki-fold-bg`, `--shiki-fold-icon-color`, `--shiki-fold-icon-opacity`, `--shiki-fold-icon-opacity-collapsed`, `--shiki-fold-icon-opacity-hover`, and `--shiki-fold-ellipsis-opacity`.
+
 ::: details HTML Output
 
 ```html
@@ -428,39 +436,15 @@ Options:
   <code>
     <details class="fold" open>
       <summary class="fold-summary">Variables</summary>
-      <span class="line"><span>let a = 1</span></span>
+      <span class="line"><span>const a = 1</span></span>
       <details class="fold" open>
         <summary class="fold-summary">Nested</summary>
-        <span class="line"><span>let b = 2</span></span>
+        <span class="line"><span>const b = 2</span></span>
       </details>
     </details>
     <span class="line"><span>console.log(a, b)</span></span>
   </code>
 </pre>
-```
-
-:::
-
-::: details Example CSS
-
-```css
-pre.shiki details.fold {
-  display: block;
-  margin: 0;
-  padding: 0;
-}
-
-pre.shiki summary.fold-summary {
-  margin: 0;
-  padding: 0;
-  cursor: pointer;
-  opacity: 0.75;
-  user-select: none;
-}
-
-pre.shiki summary.fold-summary:empty::after {
-  content: '…';
-}
 ```
 
 :::

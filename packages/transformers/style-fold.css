@@ -1,0 +1,99 @@
+:root {
+  --shiki-fold-gutter: 2em;
+  --shiki-fold-bg: rgba(38, 121, 204, 0.14);
+  --shiki-fold-icon-color: currentColor;
+  --shiki-fold-icon-opacity: 0.35;
+  --shiki-fold-icon-opacity-collapsed: 0.75;
+  --shiki-fold-icon-opacity-hover: 0.85;
+  --shiki-fold-ellipsis-opacity: 0.65;
+}
+
+.dark,
+[data-theme='dark'] {
+  --shiki-fold-bg: rgba(38, 79, 120, 0.35);
+}
+
+pre.shiki.has-fold > code {
+  display: block;
+  min-width: 100%;
+  box-sizing: border-box;
+  padding-left: var(--shiki-fold-gutter);
+}
+
+pre.shiki.has-fold details.fold {
+  display: block;
+  margin: 0;
+  padding: 0;
+}
+
+pre.shiki.has-fold summary.fold-summary {
+  display: block;
+  position: relative;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+}
+
+pre.shiki.has-fold summary.fold-summary::-webkit-details-marker {
+  display: none;
+}
+
+pre.shiki.has-fold summary.fold-summary::before {
+  content: '';
+  position: absolute;
+  left: -1.35em;
+  top: 50%;
+  width: 1em;
+  height: 1em;
+  transform: translateY(-50%) rotate(0deg);
+  background-color: var(--shiki-fold-icon-color);
+  opacity: var(--shiki-fold-icon-opacity-collapsed);
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='currentColor' fill-rule='evenodd' clip-rule='evenodd' d='M10.072 8.024L5.715 3.667l.618-.62L11 7.716v.618L6.333 13l-.618-.619 4.357-4.357z'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='currentColor' fill-rule='evenodd' clip-rule='evenodd' d='M10.072 8.024L5.715 3.667l.618-.62L11 7.716v.618L6.333 13l-.618-.619 4.357-4.357z'/%3E%3C/svg%3E");
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: 1em 1em;
+  mask-size: 1em 1em;
+  transition:
+    opacity 0.15s ease,
+    transform 0.15s ease;
+}
+
+pre.shiki.has-fold details.fold[open] > summary.fold-summary::before {
+  transform: translateY(-50%) rotate(90deg);
+  opacity: var(--shiki-fold-icon-opacity);
+}
+
+pre.shiki.has-fold:hover details.fold[open] > summary.fold-summary::before,
+pre.shiki.has-fold summary.fold-summary:hover::before {
+  opacity: var(--shiki-fold-icon-opacity-hover);
+}
+
+pre.shiki.has-fold details.fold:not([open]) > summary.fold-summary {
+  background-color: var(--shiki-fold-bg);
+}
+
+pre.shiki.has-fold summary.fold-summary:empty::after {
+  content: '\200b';
+}
+
+pre.shiki.has-fold details.fold:not([open]) > summary.fold-summary::after {
+  content: '···';
+  margin-left: 0.5ch;
+  opacity: var(--shiki-fold-ellipsis-opacity);
+  letter-spacing: -0.15em;
+}
+
+pre.shiki.has-fold details.fold:not([open]) > summary.fold-summary:empty::after {
+  margin-left: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  pre.shiki.has-fold summary.fold-summary::before {
+    transition: none;
+  }
+}
