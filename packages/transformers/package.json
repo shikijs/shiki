@@ -18,7 +18,8 @@
   ],
   "sideEffects": false,
   "exports": {
-    ".": "./dist/index.mjs"
+    ".": "./dist/index.mjs",
+    "./inlay-iconify": "./dist/inlay-iconify.mjs"
   },
   "main": "./dist/index.mjs",
   "module": "./dist/index.mjs",
