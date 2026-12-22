@@ -64,7 +64,7 @@ export interface ShikiTransformer {
   /**
    * Transform the raw input code before passing to the highlighter.
    */
-  preprocess?: ((this: ShikiTransformerContextCommon, code: string, options: CodeToHastOptions) => string | void) | undefined
+  preprocess?: ((this: ShikiTransformerContextCommon, code: string, options: CodeToHastOptions) => string | Promise<string | void> | void) | undefined
   /**
    * Transform the full tokens list before converting to HAST.
    * Return a new tokens list will replace the original one.
@@ -97,5 +97,5 @@ export interface ShikiTransformer {
    * Transform the generated HTML string before returning.
    * This hook will only be called with `codeToHtml`.
    */
-  postprocess?: ((this: ShikiTransformerContextCommon, html: string, options: CodeToHastOptions) => string | void) | undefined
+  postprocess?: ((this: ShikiTransformerContextCommon, html: string, options: CodeToHastOptions) => string | Promise<string | void> | void) | undefined
 }

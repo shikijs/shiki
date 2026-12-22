@@ -25,6 +25,10 @@ import {
 } from './_internal'
 import { codeToTokens } from './code-to-tokens'
 
+function isThenable<T>(value: T | Promise<T> | void): value is Promise<T> {
+  return !!value && typeof (value as any).then === 'function'
+}
+
 export function codeToHast(
   primitive: ShikiPrimitive,
   code: string,
@@ -38,63 +42,87 @@ export function codeToHast(
 ): Root {
   const transformers = getTransformers(options)
   let input = code
+  let asyncInput: Promise<string> | undefined
 
   for (let i = 0; i < transformers.length; i++) {
     const fn = transformers[i].preprocess
-    if (fn)
-      input = fn.call(transformerContext, input, options) || input
+    if (!fn)
+      continue
+    if (asyncInput) {
+      asyncInput = asyncInput.then((input2) => {
+        const result = fn.call(transformerContext, input2, options)
+        if (isThenable(result))
+          return result.then(value => value || input2)
+        return result || input2
+      })
+    }
+    else {
+      const result = fn.call(transformerContext, input, options)
+      if (isThenable(result)) {
+        asyncInput = result.then(value => value || input)
+      }
+      else {
+        input = result || input
+      }
+    }
   }
 
-  let {
-    tokens,
-    fg,
-    bg,
-    themeName,
-    rootStyle,
-    grammarState,
-  } = codeToTokens(primitive, input, options)
-
-  const {
-    mergeWhitespaces = true,
-    mergeSameStyleTokens = false,
-  } = options
-
-  if (mergeWhitespaces === true)
-    tokens = mergeWhitespaceTokens(tokens)
-  else if (mergeWhitespaces === 'never')
-    tokens = splitWhitespaceTokens(tokens)
-
-  if (mergeSameStyleTokens) {
-    tokens = mergeAdjacentStyledTokens(tokens)
-  }
-
-  const contextSource = {
-    ...transformerContext,
-    get source() {
-      return input
-    },
-  }
-
-  for (let i = 0; i < transformers.length; i++) {
-    const fn = transformers[i].tokens
-    if (fn)
-      tokens = fn.call(contextSource, tokens) || tokens
-  }
-
-  return tokensToHast(
-    tokens,
-    {
-      ...options,
+  const finish = (input2: string): Root => {
+    let {
+      tokens,
       fg,
       bg,
       themeName,
-      rootStyle: options.rootStyle === false
-        ? false
-        : options.rootStyle ?? rootStyle,
-    },
-    contextSource,
-    grammarState,
-  )
+      rootStyle,
+      grammarState,
+    } = codeToTokens(primitive, input2, options)
+
+    const {
+      mergeWhitespaces = true,
+      mergeSameStyleTokens = false,
+    } = options
+
+    if (mergeWhitespaces === true)
+      tokens = mergeWhitespaceTokens(tokens)
+    else if (mergeWhitespaces === 'never')
+      tokens = splitWhitespaceTokens(tokens)
+
+    if (mergeSameStyleTokens) {
+      tokens = mergeAdjacentStyledTokens(tokens)
+    }
+
+    const contextSource = {
+      ...transformerContext,
+      get source() {
+        return input2
+      },
+    }
+
+    for (let i = 0; i < transformers.length; i++) {
+      const fn = transformers[i].tokens
+      if (fn)
+        tokens = fn.call(contextSource, tokens) || tokens
+    }
+
+    return tokensToHast(
+      tokens,
+      {
+        ...options,
+        fg,
+        bg,
+        themeName,
+        rootStyle: options.rootStyle === false
+          ? false
+          : options.rootStyle ?? rootStyle,
+      },
+      contextSource,
+      grammarState,
+    )
+  }
+
+  if (asyncInput)
+    return asyncInput.then(finish) as any
+  return finish(input)
 }
 
 export function tokensToHast(

@@ -361,15 +361,21 @@ export function codeToHtml(
     codeToTokens: (_code, _options) => codeToTokens(primitive, _code, _options),
   }
 
-  const hast = codeToHast(primitive, code, options, context)
-  let result = tryFastHastToHtml(hast) ?? hastToHtml(hast)
+  const finish = (hast: any): string => {
+    let result = tryFastHastToHtml(hast) ?? hastToHtml(hast)
 
-  const transformers = getTransformers(options)
-  for (let i = 0; i < transformers.length; i++) {
-    const fn = transformers[i].postprocess
-    if (fn)
-      result = fn.call(context, result, options) || result
+    const transformers = getTransformers(options)
+    for (let i = 0; i < transformers.length; i++) {
+      const fn = transformers[i].postprocess
+      if (fn)
+        result = (fn.call(context, result, options) as any) || result
+    }
+
+    return result
   }
 
-  return result
+  const hast = codeToHast(primitive, code, options, context)
+  if (hast && typeof (hast as any).then === 'function')
+    return (hast as any).then(finish) as any
+  return finish(hast)
 }

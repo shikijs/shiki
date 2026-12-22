@@ -2,7 +2,8 @@ import type { ShikiTransformer } from '@shikijs/types'
 import type { CreateTwoslashOptions } from 'twoslash'
 import type { ModuleResolutionKind } from 'typescript'
 import type { RendererRichOptions, TransformerTwoslashOptions } from './core'
-import { createTwoslasher } from 'twoslash'
+import { createTwoslasher, createTwoslasherAsync } from 'twoslash'
+import ts from 'typescript'
 import { createTransformerFactory, rendererRich } from './core'
 
 export * from './core'
@@ -37,8 +38,13 @@ export function transformerTwoslash(options: TransformerTwoslashIndexOptions = {
     twoslashOptions.tsModule = tsModule
   }
 
+  const effectiveTsModule = tsModule || twoslashOptions.tsModule || ts
+  const isAsyncTs = Number(effectiveTsModule.versionMajorMinor?.split('.')[0] || 0) >= 7
+
   return createTransformerFactory(
-    createTwoslasher(twoslashOptions),
+    isAsyncTs
+      ? createTwoslasherAsync(twoslashOptions)
+      : createTwoslasher(twoslashOptions),
     rendererRich(options.rendererRich),
   )(options)
 }

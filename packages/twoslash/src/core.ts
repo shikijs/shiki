@@ -21,7 +21,7 @@ export * from './types'
 const RE_TWOSLASH = /\btwoslash\b/
 
 // internal
-type _CacheableTwoslashShikiFunction = (code: string, lang?: string, options?: TwoslashExecuteOptions, meta?: ShikiTransformerContextMeta) => TwoslashShikiReturn
+type _CacheableTwoslashShikiFunction = (code: string, lang?: string, options?: TwoslashExecuteOptions, meta?: ShikiTransformerContextMeta) => TwoslashShikiReturn | Promise<TwoslashShikiReturn>
 
 export function defaultTwoslashOptions(): TwoslashExecuteOptions {
   return {
@@ -89,22 +89,36 @@ export function createTransformerFactory(
     } = options
 
     const includes = new TwoslashIncludesManager(includesMap)
+    const isThenable = (value: any): value is Promise<any> => value && typeof value.then === 'function'
 
-    let _twoslasher = twoslasher
+    let _twoslasher: _CacheableTwoslashShikiFunction | TwoslashGenericFunction = twoslasher
 
     if (typesCache) {
-      _twoslasher = ((code: string, lang?: string, options?: TwoslashExecuteOptions, meta?: ShikiTransformerContextMeta): TwoslashShikiReturn => {
+      _twoslasher = ((code: string, lang?: string, options?: TwoslashExecuteOptions, meta?: ShikiTransformerContextMeta): TwoslashShikiReturn | Promise<TwoslashShikiReturn> => {
+        const run = (code2: string): TwoslashShikiReturn | Promise<TwoslashShikiReturn> => {
+          let twoslash = typesCache?.read(code2, lang, options, meta)
+          if (!twoslash) {
+            const result = (twoslasher as TwoslashShikiFunction)(code2, lang, options)
+            if (isThenable(result)) {
+              return result.then((twoslash2) => {
+                typesCache?.write(code2, twoslash2, lang, options, meta)
+                return twoslash2
+              })
+            }
+            twoslash = result
+            typesCache?.write(code2, twoslash, lang, options, meta)
+          }
+          return twoslash
+        }
+
         const preprocessed = typesCache?.preprocess?.(code, lang, options, meta)
+        if (isThenable(preprocessed))
+          return preprocessed.then(preprocessed2 => run(preprocessed2 !== undefined ? preprocessed2 : code))
         if (preprocessed !== undefined)
           code = preprocessed
 
-        let twoslash = typesCache?.read(code, lang, options, meta)
-        if (!twoslash) {
-          twoslash = (twoslasher as TwoslashShikiFunction)(code, lang, options)
-          typesCache?.write(code, twoslash, lang, options, meta)
-        }
-        return twoslash
-      }) satisfies _CacheableTwoslashShikiFunction & TwoslashShikiFunction & TwoslashGenericFunction
+        return run(code)
+      }) as _CacheableTwoslashShikiFunction & TwoslashShikiFunction & TwoslashGenericFunction
 
       typesCache.init?.()
     }
@@ -116,24 +130,37 @@ export function createTransformerFactory(
           lang = langAlias[this.options.lang]
 
         if (filter(lang, code, this.options, this)) {
+          const meta = this.meta
+          const contextOptions = this.options
+
+          const complete = (twoslash: TwoslashShikiReturn): string => {
+            map.set(meta, twoslash)
+            meta.twoslash = twoslash
+            contextOptions.lang = twoslash.meta?.extension || lang
+            return twoslash.code
+          }
+
+          const handleError = (error: unknown): string | undefined => {
+            const result = onTwoslashError(error, code, lang, contextOptions)
+            if (typeof result === 'string')
+              return result
+          }
+
           try {
             const codeWithIncludes = includes.applyInclude(code)
 
-            const include = parseIncludeMeta(this.options.meta?.__raw)
+            const include = parseIncludeMeta(contextOptions.meta?.__raw)
 
             if (include)
               includes.add(include, codeWithIncludes)
 
-            const twoslash = (_twoslasher as _CacheableTwoslashShikiFunction)(codeWithIncludes, lang, twoslashOptions, this.meta)
-            map.set(this.meta, twoslash)
-            this.meta.twoslash = twoslash
-            this.options.lang = twoslash.meta?.extension || lang
-            return twoslash.code
+            const result = (_twoslasher as _CacheableTwoslashShikiFunction)(codeWithIncludes, lang, twoslashOptions, meta)
+            if (isThenable(result))
+              return result.then(complete, handleError)
+            return complete(result)
           }
           catch (error) {
-            const result = onTwoslashError(error, code, lang, this.options)
-            if (typeof result === 'string')
-              return result
+            return handleError(error)
           }
         }
       },

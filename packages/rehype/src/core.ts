@@ -37,7 +37,7 @@ function rehypeShikiFromHighlighter(
     code: string,
     metaString: string = '',
     meta: Record<string, unknown> = {},
-  ): Root | undefined {
+  ): Root | Promise<Root | undefined> | undefined {
     const cacheKey = JSON.stringify([lang, metaString, code])
     const cachedValue = cache?.get(cacheKey)
 
@@ -73,7 +73,21 @@ function rehypeShikiFromHighlighter(
       code = code.slice(0, -1)
 
     try {
-      const fragment = highlighter.codeToHast(code, codeOptions)
+      const fragment = highlighter.codeToHast(code, codeOptions) as any
+      if (fragment && typeof fragment.then === 'function') {
+        return fragment.then(
+          (resolved: Root) => {
+            cache?.set(cacheKey, resolved)
+            return resolved
+          },
+          (error: unknown) => {
+            if (onError)
+              onError(error)
+            else
+              throw error
+          },
+        )
+      }
       cache?.set(cacheKey, fragment)
       return fragment
     }
@@ -87,7 +101,7 @@ function rehypeShikiFromHighlighter(
 
   return (tree) => {
     // use this queue if lazy is enabled
-    const queue: Promise<void>[] = []
+    const queue: Promise<unknown>[] = []
 
     visit(tree, 'element', (node, index, parent) => {
       let handler: RehypeShikiHandler | undefined
@@ -135,24 +149,40 @@ function rehypeShikiFromHighlighter(
         ? parseMetaString?.(parsed.meta, node, tree)
         : undefined
 
-      const processNode = (targetLang: string): number => {
+      const processNode = (targetLang: string): number | Promise<number> => {
         const fragment = highlight(targetLang, parsed.code, parsed.meta, meta ?? {})
-        if (!fragment)
-          return 1
+        const applyFragment = (fragment2: Root | undefined): number => {
+          if (!fragment2)
+            return 1
 
-        if (parsed.type === 'inline') {
-          const head = fragment.children[0]
-          if (head?.type === 'element' && head.tagName === 'pre') {
-            head.tagName = 'span'
+          if (parsed.type === 'inline') {
+            const head = fragment2.children[0]
+            if (head?.type === 'element' && head.tagName === 'pre') {
+              head.tagName = 'span'
+            }
           }
+
+          const currentIndex = parent.children.indexOf(node)
+          if (currentIndex === -1)
+            return 1
+
+          parent.children.splice(currentIndex, 1, ...fragment2.children as any)
+          return fragment2.children.length
         }
+        if (fragment && typeof (fragment as any).then === 'function')
+          return (fragment as Promise<Root | undefined>).then(applyFragment)
+        return applyFragment(fragment as Root | undefined)
+      }
 
-        const currentIndex = parent.children.indexOf(node)
-        if (currentIndex === -1)
-          return 1
-
-        parent.children.splice(currentIndex, 1, ...fragment.children as any)
-        return fragment.children.length
+      const handleError = (error: unknown): number | Promise<number> | undefined => {
+        if (fallbackLanguage) {
+          onFallback?.({ requestedLanguage: lang, fallbackLanguage })
+          return processNode(fallbackLanguage)
+        }
+        if (onError)
+          onError(error)
+        else
+          throw error
       }
 
       if (lazyLoad) {
@@ -160,28 +190,18 @@ function rehypeShikiFromHighlighter(
           // passed language is checked in sync, promise `.catch()` wouldn't work
           queue.push(
             highlighter.loadLanguage(lang)
-              .then(() => {
-                processNode(lang)
-              })
-              .catch((error) => {
-                if (fallbackLanguage) {
-                  onFallback?.({ requestedLanguage: lang, fallbackLanguage })
-                  processNode(fallbackLanguage)
-                }
-                else if (onError) {
-                  onError(error)
-                }
-                else {
-                  throw error
-                }
-              }),
+              .then(() => processNode(lang))
+              .catch(handleError),
           )
         }
         catch (error) {
           if (fallbackLanguage) {
             onFallback?.({ requestedLanguage: lang, fallbackLanguage })
             const inserted = processNode(fallbackLanguage)
-            return [SKIP, index + inserted]
+            if (typeof inserted === 'number')
+              return [SKIP, index + inserted] as any
+            queue.push(inserted)
+            return SKIP
           }
           else if (onError) {
             onError(error)
@@ -192,8 +212,22 @@ function rehypeShikiFromHighlighter(
         }
       }
       else {
-        const inserted = processNode(lang)
-        return [SKIP, index + inserted]
+        try {
+          const inserted = processNode(lang)
+          if (typeof inserted === 'number')
+            return [SKIP, index + inserted] as any
+          queue.push(inserted.catch(handleError))
+          return SKIP
+        }
+        catch (error) {
+          const inserted = handleError(error)
+          if (inserted && typeof inserted !== 'number') {
+            queue.push(inserted)
+            return SKIP
+          }
+          if (typeof inserted === 'number')
+            return [SKIP, index + inserted] as any
+        }
       }
 
       // don't visit processed nodes

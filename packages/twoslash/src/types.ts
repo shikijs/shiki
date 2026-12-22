@@ -19,7 +19,7 @@ export type TwoslashShikiReturn
     meta?: Partial<Pick<TwoslashReturn['meta'], 'extension'>>
   }
 
-export type TwoslashShikiFunction = (code: string, lang?: string, options?: TwoslashExecuteOptions) => TwoslashShikiReturn
+export type TwoslashShikiFunction = (code: string, lang?: string, options?: TwoslashExecuteOptions) => TwoslashShikiReturn | Promise<TwoslashShikiReturn>
 
 declare module '@shikijs/core' {
   interface ShikiTransformerContextMeta {
@@ -33,7 +33,7 @@ export interface TwoslashTypesCache {
    */
   init?: () => void
 
-  preprocess?: (code: string, lang?: string, options?: TwoslashExecuteOptions, meta?: ShikiTransformerContextMeta) => string | void
+  preprocess?: (code: string, lang?: string, options?: TwoslashExecuteOptions, meta?: ShikiTransformerContextMeta) => string | void | Promise<string | void>
 
   /**
    * Read cached result
@@ -80,7 +80,7 @@ export interface TransformerTwoslashOptions {
   /**
    * Custom instance of twoslasher function
    */
-  twoslasher?: TwoslashShikiFunction | TwoslashGenericFunction
+  twoslasher?: TwoslashShikiFunction | TwoslashGenericFunction | ((code: string, lang?: string, options?: TwoslashExecuteOptions) => Promise<TwoslashShikiReturn>)
   /**
    * Options to pass to twoslash
    */
