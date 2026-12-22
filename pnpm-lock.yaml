@@ -307,6 +307,9 @@ catalogs:
     typescript:
       specifier: ^6.0.3
       version: 6.0.3
+    typescript-7:
+      specifier: npm:typescript@7.0.2
+      version: 7.0.2
     vue-tsc:
       specifier: ^3.4.4
       version: 3.4.4
@@ -1338,7 +1341,7 @@ importers:
         specifier: catalog:cli
         version: 6.0.3
       typescript-7:
-        specifier: npm:typescript@7.0.2
+        specifier: catalog:cli
         version: typescript@7.0.2
 
   packages/types:

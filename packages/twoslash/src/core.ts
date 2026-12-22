@@ -112,8 +112,11 @@ export function createTransformerFactory(
         }
 
         const preprocessed = typesCache?.preprocess?.(code, lang, options, meta)
-        if (isThenable(preprocessed))
-          return preprocessed.then(preprocessed2 => run(preprocessed2 !== undefined ? preprocessed2 : code))
+        if (isThenable(preprocessed)) {
+          return preprocessed.then(preprocessed2 => run(preprocessed2 !== undefined
+            ? preprocessed2
+            : code))
+        }
         if (preprocessed !== undefined)
           code = preprocessed
 
