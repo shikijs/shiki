@@ -9,6 +9,17 @@ const RE_FONT_STYLE_SPLIT = /[\s,]+/
 
 export interface MonacoTheme extends monacoNs.editor.IStandaloneThemeData { }
 
+interface MonacoEditorState {
+  langAliasToMonacoId: Map<string, string>
+  create?: typeof monacoNs.editor.create
+  createModel?: typeof monacoNs.editor.createModel
+  setModelLanguage?: typeof monacoNs.editor.setModelLanguage
+  tokenize?: typeof monacoNs.editor.tokenize
+  colorize?: typeof monacoNs.editor.colorize
+}
+
+const monacoEditorStates = new WeakMap<typeof monacoNs.editor, MonacoEditorState>()
+
 export interface ShikiToMonacoOptions {
   /**
    * The maximum length of a line to tokenize.
@@ -111,14 +122,6 @@ export function shikiToMonaco(
     _setTheme(themeName)
   }
 
-  const _create = monaco.editor.create
-  monaco.editor.create = (element: HTMLElement, options?: monacoNs.editor.IStandaloneEditorConstructionOptions, override?: monacoNs.editor.IEditorOverrideServices) => {
-    if (options?.theme) {
-      monaco.editor.setTheme(options.theme)
-    }
-    return _create(element, options, override)
-  }
-
   // Set the first theme as the default theme
   monaco.editor.setTheme(themeIds[0])
 
@@ -135,9 +138,34 @@ export function shikiToMonaco(
   } = options
 
   const monacoLanguageIds = new Set(monaco.languages.getLanguages().map(l => l.id))
+  const grammarToLangs = new Map<string, string[]>()
+  const grammarToMonacoId = new Map<string, string>()
 
   for (const lang of highlighter.getLoadedLanguages()) {
+    let grammar: ReturnType<typeof highlighter.getLanguage>
+    try {
+      grammar = highlighter.getLanguage(lang)
+    }
+    catch {
+      continue
+    }
+
+    if (!grammar)
+      continue
+
+    if (grammar.name) {
+      let langs = grammarToLangs.get(grammar.name)
+      if (!langs) {
+        langs = []
+        grammarToLangs.set(grammar.name, langs)
+      }
+      langs.push(lang)
+    }
+
     if (monacoLanguageIds.has(lang)) {
+      if (grammar.name && (lang === grammar.name || !grammarToMonacoId.has(grammar.name)))
+        grammarToMonacoId.set(grammar.name, lang)
+
       monaco.languages.setTokensProvider(lang, {
         getInitialState() {
           return new TokenizerState(INITIAL)
@@ -183,6 +211,86 @@ export function shikiToMonaco(
           }
         },
       })
+    }
+  }
+
+  // Map unregistered Shiki language ids/aliases to their corresponding registered Monaco language id
+  const langAliasToMonacoId = new Map<string, string>()
+  for (const [grammarName, langs] of grammarToLangs) {
+    const monacoId = grammarToMonacoId.get(grammarName)
+    if (!monacoId)
+      continue
+    for (const lang of langs) {
+      if (!monacoLanguageIds.has(lang))
+        langAliasToMonacoId.set(lang, monacoId)
+    }
+  }
+
+  let state = monacoEditorStates.get(monaco.editor)
+  if (!state) {
+    state = { langAliasToMonacoId }
+    monacoEditorStates.set(monaco.editor, state)
+  }
+  else {
+    state.langAliasToMonacoId = langAliasToMonacoId
+  }
+
+  const editorState = state
+  function resolveMonacoLanguage(lang: string): string {
+    return editorState.langAliasToMonacoId.get(lang) || lang
+  }
+
+  if (!editorState.create && monaco.editor.create) {
+    const _create = monaco.editor.create.bind(monaco.editor)
+    editorState.create = _create
+    monaco.editor.create = (element: HTMLElement, options?: monacoNs.editor.IStandaloneEditorConstructionOptions, override?: monacoNs.editor.IEditorOverrideServices) => {
+      if (options?.theme) {
+        monaco.editor.setTheme(options.theme)
+      }
+      if (options?.language) {
+        const language = resolveMonacoLanguage(options.language)
+        if (language !== options.language) {
+          options = {
+            ...options,
+            language,
+          }
+        }
+      }
+      return _create(element, options, override)
+    }
+  }
+
+  if (!editorState.createModel && monaco.editor.createModel) {
+    const _createModel = monaco.editor.createModel.bind(monaco.editor)
+    editorState.createModel = _createModel
+    monaco.editor.createModel = (value, language, uri) => {
+      return _createModel(value, language
+        ? resolveMonacoLanguage(language)
+        : language, uri)
+    }
+  }
+
+  if (!editorState.setModelLanguage && monaco.editor.setModelLanguage) {
+    const _setModelLanguage = monaco.editor.setModelLanguage.bind(monaco.editor)
+    editorState.setModelLanguage = _setModelLanguage
+    monaco.editor.setModelLanguage = (model, mimeTypeOrLanguageId) => {
+      return _setModelLanguage(model, resolveMonacoLanguage(mimeTypeOrLanguageId))
+    }
+  }
+
+  if (!editorState.tokenize && monaco.editor.tokenize) {
+    const _tokenize = monaco.editor.tokenize.bind(monaco.editor)
+    editorState.tokenize = _tokenize
+    monaco.editor.tokenize = (text, languageId) => {
+      return _tokenize(text, resolveMonacoLanguage(languageId))
+    }
+  }
+
+  if (!editorState.colorize && monaco.editor.colorize) {
+    const _colorize = monaco.editor.colorize.bind(monaco.editor)
+    editorState.colorize = _colorize
+    monaco.editor.colorize = (text, languageId, options) => {
+      return _colorize(text, resolveMonacoLanguage(languageId), options)
     }
   }
 }
