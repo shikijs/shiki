@@ -101,16 +101,26 @@ export function transformerInlayIconify(
     .map(escapeRegExp)
     .join('|')
 
-  // Without a prefix, the collection has to be followed by a colon
-  if (prefix.includes(''))
-    sortedPrefix.push(`(?=(?:${sortedCollections}):)`)
+  const hasEmptyPrefix = prefix.includes('')
 
-  const regex = sortedCollections && sortedPrefix.length
-    ? new RegExp(
+  let regex: RegExp | null = null
+  if (sortedCollections) {
+    if (sortedPrefix.length) {
+      // Without a prefix, require a colon followed by a valid icon name to avoid backtracking
+      if (hasEmptyPrefix)
+        sortedPrefix.push(`(?=(?:${sortedCollections}):[-\\w.]+\\b)`)
+      regex = new RegExp(
         `\\b(?:${sortedPrefix.join('|')})(?<collection>${sortedCollections})[:-](?<icon>[-\\w.]+)\\b`,
         'g',
       )
-    : null
+    }
+    else if (hasEmptyPrefix) {
+      regex = new RegExp(
+        `\\b(?<collection>${sortedCollections}):(?<icon>[-\\w.]+)\\b`,
+        'g',
+      )
+    }
+  }
 
   return {
     name: '@shikijs/transformers:inlay-iconify',
@@ -161,7 +171,12 @@ export function detectIconUsage(code: string, regex: RegExp): IconUsage[] {
     const name = match[0]
     const start = match.index
     const end = start + name.length
-    usages.push({ start, end, name, ...match.groups })
+    const usage: IconUsage = { start, end, name }
+    if (match.groups?.collection !== undefined)
+      usage.collection = match.groups.collection
+    if (match.groups?.icon !== undefined)
+      usage.icon = match.groups.icon
+    usages.push(usage)
   }
 
   return usages

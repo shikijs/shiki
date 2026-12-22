@@ -257,4 +257,45 @@ describe('transformerInlayIconify', () => {
       '<span class="map:airport shiki-inlay-iconify">',
     ])
   })
+
+  it('does not backtrack onto hyphens when a hyphenated collection precedes a colon without an icon', async () => {
+    const css = `--token-branded: red;\n/* heroicons-solid:home */`
+    const htmlCss = await codeToHtml(css, {
+      lang: 'css',
+      theme: 'vitesse-dark',
+      transformers: [
+        transformerInlayIconify(),
+      ],
+    })
+    expect(htmlCss.match(/<span class="[^"]* shiki-inlay-iconify">/g)).toEqual([
+      '<span class="heroicons-solid:home shiki-inlay-iconify">',
+    ])
+
+    const yaml = `heroicons-solid:\n  enabled: true\n  icon: fa-solid:user`
+    const htmlYaml = await codeToHtml(yaml, {
+      lang: 'yaml',
+      theme: 'vitesse-dark',
+      transformers: [
+        transformerInlayIconify({
+          prefix: [''],
+        }),
+      ],
+    })
+    expect(htmlYaml.match(/<span class="[^"]* shiki-inlay-iconify">/g)).toEqual([
+      '<span class="fa-solid:user shiki-inlay-iconify">',
+    ])
+  })
+
+  it('only extracts collection and icon named groups in detectIconUsage', () => {
+    const re = /\b(?<start>i-)(?<collection>carbon)(?<sep>:)(?<icon>car)\b/g
+    expect(detectIconUsage('i-carbon:car', re)).toEqual([
+      {
+        start: 0,
+        end: 12,
+        name: 'i-carbon:car',
+        collection: 'carbon',
+        icon: 'car',
+      },
+    ])
+  })
 })
