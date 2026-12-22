@@ -5,6 +5,8 @@ const RE_SPLIT_COMMENT = /(\s+\/\/)/
 const RE_V1_END_COMMENT_PREFIX = /(?:\/\/|["'#]|;{1,2}|%{1,2}|--)(\s*)$/
 const RE_V3_END_COMMENT_PREFIX = /(?:\/\/|#|;{1,2}|%{1,2}|--)(\s*)$/
 const RE_LINE_COMMENT_PREFIX = /^(?:\/\/|["'#]|;{1,2}|%{1,2}|--)$/
+const RE_MULTI_TOKEN_REGION = /^#(?:end)?region(?:\s|$)/i
+const RE_MULTI_TOKEN_HASH_REGION = /^(?:end)?region(?:\s|$)/i
 
 export type ParsedComments = {
   line: Element
@@ -106,21 +108,26 @@ export function parseComments(
       let match = matchToken(head.value, isLast)
       let additionalTokens: Element[] | undefined
 
-      // Handle multi-token comments (e.g., rose-pine theme splits "//" or "#" and " [!code --]")
+      // Handle multi-token comments (e.g., rose-pine theme splits "//" or "#" and " [!code --]" or " #region")
       // Check if current token might be the second part of a split comment
-      if (!match && i > 0 && head.value.trim().startsWith('[!code')) {
+      const trimmedHead = head.value.trim()
+      const isSplitNotationOrRegion = trimmedHead.startsWith('[!code') || RE_MULTI_TOKEN_REGION.test(trimmedHead)
+      const isSplitHashRegion = RE_MULTI_TOKEN_HASH_REGION.test(head.value)
+      if (i > 0 && (isSplitNotationOrRegion || (!match && isSplitHashRegion))) {
         // Look back to see if the previous token contains the comment prefix
         const prevToken = elements[i - 1]
         if (prevToken?.type === 'element') {
           const prevHead = prevToken.children.at(0)
-          if (prevHead?.type === 'text' && (prevHead.value.includes('//') || RE_LINE_COMMENT_PREFIX.test(prevHead.value.trim()))) {
+          const prevMatchesPrefix = prevHead?.type === 'text' && (
+            isSplitHashRegion
+              ? prevHead.value.trim() === '#'
+              : (prevHead.value.includes('//') || RE_LINE_COMMENT_PREFIX.test(prevHead.value.trim()))
+          )
+          if (prevMatchesPrefix) {
             const combinedValue = prevHead.value + head.value
             const combinedMatch = matchToken(combinedValue, isLast)
             if (combinedMatch) {
               match = combinedMatch
-              // We need to use the previous token as the main token and this as additional
-              // But we need to adjust our approach since we're processing the second token
-              // Let's create a special case for this
               out.push({
                 info: combinedMatch,
                 line,

@@ -226,8 +226,8 @@ Use `transformerRenderLineNumber` instead when you need explicit DOM elements or
 
 [`@shikijs/transformers`](/packages/transformers) intentionally keeps a focused scope:
 
-- **Headless and zero-JS:** Built-in transformers emit semantic classes, attributes, or inline spans without bundled CSS, icons, or client-side JavaScript, keeping output portable across SSR, static HTML, and strict CSP setups.
+- **Headless and zero-JS:** Built-in transformers emit semantic HTML elements, classes, attributes, or inline spans without bundled CSS, icons, or client-side JavaScript, keeping output portable across SSR, static HTML, and strict CSP setups.
 - **Inside `<pre><code>`:** Built-in transformers do not wrap `<pre>` with outer containers, headers, or toolbars, so they compose cleanly with Markdown plugins and framework renderers.
 - **Non-trivial internals:** Built-in transformers focus on transforms that rely on Shiki internals (such as comment parsing, cross-span word splitting, or token scope inspection) rather than short userland hooks.
 
-Interactive UI widgets and outer code frames - such as copy buttons, code folding, file tabs, and terminal headers - are best handled in userland transformers, community packages, or documentation frameworks like [VitePress](/packages/vitepress), [Astro](/packages/astro), and [Nuxt](/packages/nuxt).
+Interactive UI widgets and outer code frames - such as copy buttons, file tabs, and terminal headers - are best handled in userland transformers, community packages, or documentation frameworks like [VitePress](/packages/vitepress), [Astro](/packages/astro), and [Nuxt](/packages/nuxt). (For zero-JS code folding inside `<pre><code>` using native `<details>` / `<summary>`, see [`transformerNotationFold`](/packages/transformers#transformernotationfold).)
