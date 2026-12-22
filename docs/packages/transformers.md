@@ -239,6 +239,16 @@ console.log('Not highlighted')
 ```
 ````
 
+Renders:
+
+```ts demo:notation-highlight
+// [!code highlight:start]
+console.log('Highlighted')
+console.log('Highlighted')
+// [!code highlight:end]
+console.log('Not highlighted')
+```
+
 `:start` and `:end` work as standalone comments or inline trailing comments (inclusive), support nested and interleaved blocks, apply an unclosed `:start` through the end of the code block, and strip stray `:end` comments without adding classes.
 
 ---
@@ -405,6 +415,16 @@ function add(a: number, b: number) {
 ```
 ````
 
+Renders:
+
+```ts demo:fold-region
+// #region Helpers
+function add(a: number, b: number) {
+  return a + b
+}
+// #endregion
+```
+
 - Outputs: `<details class="fold" open><summary class="fold-summary">Label</summary>...</details>`
 - The outer `<pre>` tag is modified: `<pre class="has-fold">`
 - Only applies in `'classic'` structure (`structure: 'inline'` is left untouched)
@@ -461,10 +481,12 @@ Options:
 
 With some additional CSS rules, you can make it look like this:
 
-<div class="language-js vp-adaptive-theme"><button title="Copy Code" class="copy"></button><span class="lang">js</span><pre v-pre class="shiki shiki-themes vitesse-light vitesse-dark" style="--shiki-light:#393a34;--shiki-dark:#dbd7caee;--shiki-light-bg:#ffffff;--shiki-dark-bg:#121212;" tabindex="0"><code><span class="line"><span style="--shiki-light:#AB5959;--shiki-dark:#CB7676;">function</span><span class="space"> </span><span style="--shiki-light:#59873A;--shiki-dark:#80A665;">block</span><span style="--shiki-light:#999999;--shiki-dark:#666666;">(</span><span class="space"> </span><span style="--shiki-light:#999999;--shiki-dark:#666666;">)</span><span class="space"> </span><span style="--shiki-light:#999999;--shiki-dark:#666666;">{</span></span>
-<span class="line"><span class="space"> </span><span class="space"> </span><span style="--shiki-light:#59873A;--shiki-dark:#80A665;">space</span><span style="--shiki-light:#999999;--shiki-dark:#666666;">(</span><span class="space"> </span><span style="--shiki-light:#999999;--shiki-dark:#666666;">)</span></span>
-<span class="line"><span class="tab">&#9;</span><span class="tab">&#9;</span><span style="--shiki-light:#59873A;--shiki-dark:#80A665;">tab</span><span style="--shiki-light:#999999;--shiki-dark:#666666;">(</span><span class="space"> </span><span style="--shiki-light:#999999;--shiki-dark:#666666;">)</span><span style="--shiki-light:#393A34;--shiki-dark:#DBD7CAEE;"> </span></span>
-<span class="line"><span style="--shiki-light:#999999;--shiki-dark:#666666;">}</span></span></code></pre></div>
+```js demo:whitespace
+function block() {
+  space()
+  tab()
+}
+```
 
 ::: details Example CSS
 
@@ -497,13 +519,15 @@ Render indentations as individual spans, with class `indent`.
 
 With some additional CSS rules, you can make it look like this:
 
-<div class="language-js vp-adaptive-theme"><button title="Copy Code" class="copy"></button><span class="lang">js</span><pre v-pre class="shiki shiki-themes vitesse-light vitesse-dark" style="--shiki-light:#393a34;--shiki-dark:#dbd7caee;--shiki-light-bg:#ffffff;--shiki-dark-bg:#121212;" tabindex="0"><code><span class="line"><span style="color:#CB7676">function</span><span style="color:#80A665"> func</span><span style="color:#666666">()</span><span style="color:#666666"> {</span></span>
-<span class="line"><span class="indent">  </span><span style="color:#BD976A">console</span><span style="color:#666666">.</span><span style="color:#80A665">log</span><span style="color:#666666">(</span><span style="color:#4C9A91">1</span><span style="color:#666666">);</span></span>
-<span class="line"><span class="indent" style="--indent-offset: 0ch;"></span></span>
-<span class="line"><span class="indent">  </span><span style="color:#4D9375">for</span><span style="color:#666666"> (</span><span style="color:#CB7676">const </span><span style="color:#BD976A">i</span><span style="color:#CB7676"> of</span><span style="color:#666666"> [])</span><span style="color:#666666"> {</span></span>
-<span class="line"><span class="indent">  </span><span class="indent">  </span><span style="color:#BD976A">console</span><span style="color:#666666">.</span><span style="color:#80A665">log</span><span style="color:#666666">(</span><span style="color:#4C9A91">2</span><span style="color:#666666">);</span></span>
-<span class="line"><span class="indent">  </span><span style="color:#666666">}</span></span>
-<span class="line"><span style="color:#666666">}</span></span></code></pre></div>
+```js demo:indent-guides
+function func() {
+  console.log(1)
+
+  for (const i of []) {
+    console.log(2)
+  }
+}
+```
 
 ::: details Example CSS
 
@@ -554,6 +578,16 @@ Options:
 
 With some additional CSS rules, you can make it look like this:
 
+```ts demo:line-number
+function greet(name: string) {
+  const message = `Hello, ${name}!`
+  console.log(message)
+  return message
+}
+```
+
+::: details Example CSS
+
 ```css
 pre.shiki .line-number {
   user-select: none;
@@ -561,6 +595,8 @@ pre.shiki .line-number {
   margin-right: 1em;
 }
 ```
+
+:::
 
 For a zero-DOM alternative using CSS counters, see [Pure-CSS Line Numbers](/guide/transformers#pure-css-line-numbers).
 
@@ -621,6 +657,26 @@ const html = await codeToHtml(code, {
 })
 ```
 
+````md
+```json note={1,3-4}
+{
+  "name": "shiki",
+  "version": "4.0.0",
+  "license": "MIT"
+}
+```
+````
+
+Renders (with custom CSS rules):
+
+```json note={1,3-4} demo:meta-map
+{
+  "name": "shiki",
+  "version": "4.0.0",
+  "license": "MIT"
+}
+```
+
 Options:
 
 - `classMap`: Map of meta keys to CSS class name(s) (`Record<string, string | string[]>`).
@@ -642,6 +698,14 @@ console.log('goodbye')
 ```
 ````
 
+Renders (with custom CSS rules):
+
+```ts add={2} remove={1} demo:meta-diff
+console.log('hewwo')
+console.log('hello')
+console.log('goodbye')
+```
+
 - Outputs: `<span class="line diff add">` for added lines.
 - Outputs: `<span class="line diff remove">` for removed lines.
 - The outer `<pre>` tag is modified: `<pre class="has-diff">`.
@@ -661,6 +725,14 @@ console.log('Focused')
 console.log('Not focused')
 ```
 ````
+
+Renders (with custom CSS rules):
+
+```ts focus={2} demo:meta-focus
+console.log('Not focused')
+console.log('Focused')
+console.log('Not focused')
+```
 
 - Outputs: `<span class="line focused">` for focused lines.
 - The outer `<pre>` tag is modified: `<pre class="has-focused">`.
@@ -682,6 +754,16 @@ console.warn('Warning')
 console.info('Info')
 ```
 ````
+
+Renders (with custom CSS rules):
+
+```ts error={2-3} warning={4} info={5} demo:meta-error-level
+console.log('No errors or warnings')
+console.error('Error')
+console.error('Error')
+console.warn('Warning')
+console.info('Info')
+```
 
 - Outputs: `<span class="line highlighted error">` for errors.
 - Outputs: `<span class="line highlighted warning">` for warnings.
@@ -708,6 +790,7 @@ Renders (with custom CSS rules):
 
 ```js /Hello/
 const msg = 'Hello World'
+console.log(msg)
 console.log(msg) // prints Hello World
 ```
 
@@ -717,20 +800,81 @@ Outputs: `<span class="highlighted-word">Hello</span>` for matched words.
 
 ### `transformerCompactLineOptions`
 
-Support for `shiki`'s `lineOptions` that is removed in `shiki`.
+Support for `shiki`'s legacy `lineOptions` API that was removed in Shiki v1.
+
+```ts
+import { transformerCompactLineOptions } from '@shikijs/transformers'
+
+const html = await codeToHtml(code, {
+  lang: 'ts',
+  theme: 'nord',
+  transformers: [
+    transformerCompactLineOptions([
+      {
+        line: 2,
+        classes: ['highlighted'],
+      },
+    ]),
+  ],
+})
+```
+
+Renders (with `{ line: 2, classes: ['highlighted'] }`):
+
+```ts demo:compact-line-options
+console.log('Line 1')
+console.log('Line 2 (highlighted via lineOptions)')
+console.log('Line 3')
+```
 
 ---
 
 ### `transformerRemoveLineBreak`
 
-Remove line breaks between `<span class="line">`. Useful when you set `display: block` to `.line` in CSS.
+Remove newline (`\n`) text nodes between `<span class="line">` elements. Useful when you style `.line` with `display: block` or CSS Grid so the browser does not render extra blank lines between blocks.
+
+```ts
+import { transformerRemoveLineBreak } from '@shikijs/transformers'
+
+const html = await codeToHtml(code, {
+  lang: 'ts',
+  theme: 'nord',
+  transformers: [
+    transformerRemoveLineBreak(),
+  ],
+})
+```
+
+Before (default HTML output includes `\n` between lines):
+
+```html
+<pre class="shiki"><code><span class="line"><span>const a = 1</span></span>
+<span class="line"><span>const b = 2</span></span></code></pre>
+```
+
+After (with `transformerRemoveLineBreak()`):
+
+```html
+<pre class="shiki"><code><span class="line"><span>const a = 1</span></span><span class="line"><span>const b = 2</span></span></code></pre>
+```
 
 ---
 
 ### `transformerRemoveNotationEscape`
 
-Transform `// [\!code ...]` to `// [!code ...]`.
-Avoid rendering the escaped notation syntax as it is.
+Transform escaped notations like `// [\!code ...]` to literal `// [!code ...]`, so you can display notation syntax in documentation without triggering other notation transformers or leaving the backslash visible.
+
+````md demo:raw-escape
+```ts
+console.log('Not highlighted') // [\!code highlight]
+```
+````
+
+Renders (without triggering line highlight and with the backslash removed):
+
+```ts
+console.log('Not highlighted') // [\!code highlight]
+```
 
 ---
 
@@ -767,7 +911,22 @@ const css = toClass.getCSS() // [!code highlight]
 // use `html` and `css` in your app
 ```
 
-HTML output:
+Before (default inline `style` attributes):
+
+```html
+<pre class="shiki shiki-themes vitesse-dark vitesse-light" style="--shiki-dark:#dbd7caee;--shiki-light:#393a34;--shiki-dark-bg:#121212;--shiki-light-bg:#ffffff;" tabindex="0"><code><span class="line">
+  <span style="--shiki-dark:#BD976A;--shiki-light:#B07D48;">console</span>
+  <span style="--shiki-dark:#666666;--shiki-light:#999999;">.</span>
+  <span style="--shiki-dark:#80A665;--shiki-light:#59873A;">log</span>
+  <span style="--shiki-dark:#666666;--shiki-light:#999999;">(</span>
+  <span style="--shiki-dark:#C98A7D77;--shiki-light:#B5695977;">'</span>
+  <span style="--shiki-dark:#C98A7D;--shiki-light:#B56959;">hello</span>
+  <span style="--shiki-dark:#C98A7D77;--shiki-light:#B5695977;">'</span>
+  <span style="--shiki-dark:#666666;--shiki-light:#999999;">)</span>
+</span></code></pre>
+```
+
+After (HTML output with generated class names):
 
 ```html
 <pre class="shiki shiki-themes vitesse-dark vitesse-light __shiki_9knfln" tabindex="0"><code><span class="line">
@@ -782,7 +941,7 @@ HTML output:
 </span></code></pre>
 ```
 
-CSS output:
+Generated CSS output (`toClass.getCSS()`):
 
 ```css
 .__shiki_14cn0u {
@@ -812,6 +971,8 @@ CSS output:
   --shiki-light-bg: #ffffff;
 }
 ```
+
+---
 
 ### `transformerRemoveComments`
 
@@ -843,16 +1004,20 @@ For example:
 const x = 1 // Inline comment
 /* Block comment */
 const y = 2
-
 // Another comment
+console.log(x + y)
 ```
 ````
 
-Will renders:
+Renders:
 
-```js
-const x = 1
+```js demo:remove-comments
+// This is a comment
+const x = 1 // Inline comment
+/* Block comment */
 const y = 2
+// Another comment
+console.log(x + y)
 ```
 
 ---
@@ -878,6 +1043,24 @@ const html = await codeToHtml(code, {
 
 For matched icon names such as `i-carbon:car` or `i-ph:acorn-duotone`, it inserts `<span class="{matched-icon-name} shiki-inlay-iconify"></span>` before the token. Pair it with [UnoCSS Icons](https://unocss.dev/presets/icons) (or customize the generated attributes via `getElementProps`) to render the actual icons.
 
+````md
+```html
+<button class="i-carbon:car"></button>
+<div class="i-ph:acorn-duotone"></div>
+<a class="i-carbon:logo-github"></a>
+<span class="i-ph:rocket-launch-duotone"></span>
+```
+````
+
+Renders (with UnoCSS Icons & custom CSS rules):
+
+```html demo:inlay-iconify
+<button class="i-carbon:car"></button>
+<div class="i-ph:acorn-duotone"></div>
+<a class="i-carbon:logo-github"></a>
+<span class="i-ph:rocket-launch-duotone"></span>
+```
+
 Options:
 
 - `class`: Additional class(es) added to the inlay element (`string | string[]`). Ignored when `getElementProps` is provided. Default `'shiki-inlay-iconify'`.
@@ -894,6 +1077,7 @@ Options:
   width: 1.2em;
   height: 1.2em;
   vertical-align: sub;
+  margin-right: 0.25em;
 }
 ```
 
@@ -944,6 +1128,22 @@ const html = await codeToHtml(code, {
     transformerColorHighlight(), // [!code highlight]
   ],
 })
+```
+
+Renders:
+
+```css demo:color-highlight
+:root {
+  --hex-blue: #3b82f6;
+  --hex-amber: #f59e0b;
+  --hex-alpha: #10b98140;
+  --rgb-red: rgb(239 68 68);
+  --hsl-purple: hsl(271 81% 56%);
+  --oklch-green: oklch(0.72 0.19 149);
+  --named-purple: rebeccapurple;
+  --named-coral: coral;
+  --named-sky: skyblue;
+}
 ```
 
 Options:

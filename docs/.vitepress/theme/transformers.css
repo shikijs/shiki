@@ -44,6 +44,36 @@ pre.shiki .highlighted-word {
   border-radius: 4px;
 }
 
+pre.shiki .line-number {
+  user-select: none;
+  opacity: 0.5;
+  margin-right: 1em;
+}
+
+pre.shiki .shiki-inlay-iconify {
+  display: inline-block;
+  width: 1.2em;
+  height: 1.2em;
+  vertical-align: sub;
+  margin-right: 0.25em;
+}
+
+.vp-doc [class*='language-'] code .highlighted.info {
+  background-color: rgba(59, 130, 246, 0.14);
+}
+
+.dark .vp-doc [class*='language-'] code .highlighted.info {
+  background-color: rgba(96, 165, 250, 0.16);
+}
+
+.vp-doc [class*='language-'] code .highlighted.note {
+  background-color: rgba(159, 122, 234, 0.14);
+}
+
+.dark .vp-doc [class*='language-'] code .highlighted.note {
+  background-color: rgba(159, 122, 234, 0.18);
+}
+
 .vp-doc [class*='language-'] pre {
   background-color: var(--shiki-light-bg, inherit);
 }
@@ -53,15 +83,23 @@ pre.shiki .highlighted-word {
 }
 
 pre.shiki,
-pre.shiki span:not(.line.highlighted):not(.line.highlighted *) {
+pre.shiki span[style*='--shiki-light-bg'] {
   background-color: var(--shiki-light-bg, inherit);
+}
+
+.dark pre.shiki,
+.dark pre.shiki span[style*='--shiki-dark-bg'] {
+  background-color: var(--shiki-dark-bg, inherit);
+}
+
+pre.shiki,
+pre.shiki span {
   text-decoration: var(--shiki-light-text-decoration, inherit);
   font-weight: var(--shiki-light-font-weight, inherit);
 }
 
 .dark pre.shiki,
-.dark pre.shiki span:not(.line.highlighted):not(.line.highlighted *) {
-  background-color: var(--shiki-dark-bg, inherit);
+.dark pre.shiki span {
   text-decoration: var(--shiki-dark-text-decoration, inherit);
   font-weight: var(--shiki-dark-font-weight, inherit);
 }

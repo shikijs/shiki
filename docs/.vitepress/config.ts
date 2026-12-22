@@ -1,3 +1,4 @@
+import type { CodeToHastOptions, ShikiTransformer } from 'shiki'
 import type { DefaultTheme } from 'vitepress'
 import { bundledThemes } from 'shiki'
 import { defineConfig } from 'vitepress'
@@ -6,7 +7,24 @@ import { groupIconMdPlugin } from 'vitepress-plugin-group-icons'
 import { withMermaid } from 'vitepress-plugin-mermaid'
 import { version } from '../../package.json'
 import { transformerColorizedBrackets } from '../../packages/colorized-brackets/src'
-import { transformerMetaWordHighlight, transformerNotationFold, transformerNotationWordHighlight, transformerRemoveNotationEscape } from '../../packages/transformers/src'
+import {
+  transformerCompactLineOptions,
+  transformerMetaDiff,
+  transformerMetaErrorLevel,
+  transformerMetaFocus,
+  transformerMetaMap,
+  transformerMetaWordHighlight,
+  transformerNotationFold,
+  transformerNotationHighlight,
+  transformerNotationWordHighlight,
+  transformerRemoveComments,
+  transformerRemoveNotationEscape,
+  transformerRenderIndentGuides,
+  transformerRenderLineNumber,
+  transformerRenderWhitespace,
+} from '../../packages/transformers/src'
+import { transformerColorHighlight } from '../../packages/transformers/src/color-highlight'
+import { transformerInlayIconify } from '../../packages/transformers/src/inlay-iconify'
 import { createTwoslashWithInlineCache } from '../../packages/vitepress-twoslash/src/cache-inline'
 import { defaultHoverInfoProcessor } from '../../packages/vitepress-twoslash/src/index'
 import vite from './vite.config'
@@ -14,6 +32,66 @@ import vite from './vite.config'
 const RE_SHIKIJS_CORE = /_shikijs_core\w*\./g
 const RE_THEME_META = /\btheme:([\w,-]+)\b/
 const RE_DECORATIONS_META = /^\/\/ @decorations:(.*)\n/
+const RE_WHITESPACE = /\s+/
+
+const removeNotationEscape = transformerRemoveNotationEscape()
+const CONTEXT_HOOKS = [
+  'tokens',
+  'root',
+  'pre',
+  'code',
+  'line',
+  'span',
+] as const
+const DEMO_META_STRIP_HIGHLIGHT = new Set([
+  'demo:meta-map',
+  'demo:meta-diff',
+  'demo:meta-focus',
+  'demo:meta-error-level',
+])
+
+function hasMetaToken(raw: string | undefined, token: string): boolean {
+  return raw
+    ? raw.split(RE_WHITESPACE).includes(token)
+    : false
+}
+
+function metaGated(
+  token: string,
+  transformer: ShikiTransformer,
+  beforePreprocess?: (code: string, options: CodeToHastOptions) => string | void,
+): ShikiTransformer {
+  const gated: ShikiTransformer = {
+    name: `shiki-docs:${token}`,
+    enforce: transformer.enforce,
+  }
+  if (transformer.preprocess || beforePreprocess) {
+    gated.preprocess = function (code, options) {
+      if (!hasMetaToken(options.meta?.__raw, token))
+        return
+      const nextCode = beforePreprocess?.(code, options) ?? code
+      return transformer.preprocess?.call(this, nextCode, options) ?? nextCode
+    }
+  }
+  for (const hook of CONTEXT_HOOKS) {
+    const fn = transformer[hook]
+    if (fn) {
+      ;(gated as Record<string, unknown>)[hook] = function (this: { options: CodeToHastOptions }, ...args: unknown[]) {
+        if (!hasMetaToken(this.options.meta?.__raw, token))
+          return
+        return (fn as (...a: unknown[]) => unknown).apply(this, args)
+      }
+    }
+  }
+  if (transformer.postprocess) {
+    gated.postprocess = function (html, options) {
+      if (!hasMetaToken(options.meta?.__raw, token))
+        return
+      return transformer.postprocess!.call(this, html, options)
+    }
+  }
+  return gated
+}
 
 const GUIDES = [
   { text: 'Getting Started', link: '/guide/' },
@@ -154,8 +232,59 @@ export default withTwoslashInlineCache(withMermaid(defineConfig({
           return code
         },
       },
-      transformerRemoveNotationEscape(),
+      {
+        name: 'shiki-docs:remove-notation-escape',
+        code(hast) {
+          if (hasMetaToken(this.options.meta?.__raw, 'demo:raw-escape'))
+            return
+          return removeNotationEscape.code!.call(this, hast)
+        },
+      },
       transformerColorizedBrackets({ explicitTrigger: true }),
+      metaGated('demo:notation-highlight', transformerNotationHighlight()),
+      metaGated('demo:fold-region', transformerNotationFold({ matchRegion: true })),
+      // Inject real tabs on the `tab()` line so the markdown block stays ESLint/Prettier-clean
+      metaGated('demo:whitespace', transformerRenderWhitespace(), code => code.replace('  tab()', '\t\ttab()')),
+      metaGated('demo:indent-guides', transformerRenderIndentGuides()),
+      metaGated('demo:line-number', transformerRenderLineNumber()),
+      {
+        // Strip stray `.highlighted` classes added by VitePress's bundled `@shikijs/transformers@4.5.0`
+        // `transformerMetaHighlight` on `key={...}` meta syntax before our workspace `demo:meta-*` transformers run.
+        name: 'shiki-docs:strip-stray-meta-highlight',
+        code(hast) {
+          const tokens = this.options.meta?.__raw?.split(RE_WHITESPACE)
+          if (!tokens?.some(t => DEMO_META_STRIP_HIGHLIGHT.has(t)))
+            return
+          for (const child of hast.children) {
+            if (child.type === 'element' && Array.isArray(child.properties.class)) {
+              child.properties.class = child.properties.class.filter(c => c !== 'highlighted')
+            }
+          }
+        },
+      },
+      metaGated('demo:meta-map', transformerMetaMap({
+        classMap: {
+          note: ['highlighted', 'note'],
+        },
+        classActivePre: 'has-notes',
+      })),
+      metaGated('demo:meta-diff', transformerMetaDiff()),
+      metaGated('demo:meta-focus', transformerMetaFocus({
+        classActiveLine: 'has-focus',
+        classActivePre: 'has-focused-lines',
+      })),
+      metaGated('demo:meta-error-level', transformerMetaErrorLevel()),
+      metaGated('demo:compact-line-options', transformerCompactLineOptions([
+        {
+          line: 2,
+          classes: ['highlighted'],
+        },
+      ])),
+      metaGated('demo:remove-comments', transformerRemoveComments(), (_code, options) => {
+        options.includeExplanation = 'scopeName'
+      }),
+      metaGated('demo:inlay-iconify', transformerInlayIconify()),
+      metaGated('demo:color-highlight', transformerColorHighlight()),
     ],
     languages: ['js', 'jsx', 'ts', 'tsx', 'html'],
     config: (md) => {
