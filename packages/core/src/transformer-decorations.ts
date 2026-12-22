@@ -148,8 +148,8 @@ export function transformerDecorations(): ShikiTransformer {
             children,
           }
 
-          applyDecoration(wrapper, decoration, 'wrapper')
-          lineEl.children.splice(startIndex, children.length, wrapper)
+          const originalLength = children.length
+          lineEl.children.splice(startIndex, originalLength, applyDecoration(wrapper, decoration, 'wrapper'))
         }
       }
 

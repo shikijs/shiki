@@ -23,5 +23,9 @@ export default defineConfig({
     'font-mono',
     'mb0!',
     'no-underline!',
+    'i-carbon:car',
+    'i-carbon:logo-github',
+    'i-ph:acorn-duotone',
+    'i-ph:rocket-launch-duotone',
   ],
 })
