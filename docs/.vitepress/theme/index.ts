@@ -6,6 +6,7 @@ import { h } from 'vue'
 import TwoslashFloatingVue from '../../../packages/vitepress-twoslash/src/client'
 
 import 'floating-vue/dist/style.css'
+import '../../../packages/transformers/style-fold.css'
 import '../../../packages/twoslash/style-rich.css'
 import '../../../packages/vitepress-twoslash/src/style.css'
 import 'uno.css'
