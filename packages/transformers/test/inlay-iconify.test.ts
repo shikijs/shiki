@@ -214,4 +214,47 @@ describe('transformerInlayIconify', () => {
     expect(html).not.toContain('data-icon="i-ph:acorn-duotone"')
     expect(html).not.toContain('data-icon="i-logos-vue"')
   })
+
+  it('passes the parsed collection and icon to getElementProps', async () => {
+    const parsed: Record<string, unknown> = {}
+
+    await codeToHtml(`${fixture1}<i class="i-simple-icons-github carbon:logo-github" />`, {
+      lang: 'html',
+      theme: 'vitesse-dark',
+      transformers: [
+        transformerInlayIconify({
+          getElementProps(name, icon) {
+            parsed[name] = icon
+            return null
+          },
+        }),
+      ],
+    })
+
+    expect(parsed).toEqual({
+      'i-carbon:car': { collection: 'carbon', icon: 'car' },
+      'i-ph:acorn-duotone': { collection: 'ph', icon: 'acorn-duotone' },
+      'i-logos-vue': { collection: 'logos', icon: 'vue' },
+      'i-svg-spinners-clock': { collection: 'svg-spinners', icon: 'clock' },
+      'i-simple-icons-github': { collection: 'simple-icons', icon: 'github' },
+      'carbon:logo-github': { collection: 'carbon', icon: 'logo-github' },
+    })
+  })
+
+  it('only matches unprefixed names with a colon', async () => {
+    const html = await codeToHtml(
+      `<div class="ps-4 ps-1.5 map-pin" data-icon="map:airport" />`,
+      {
+        lang: 'html',
+        theme: 'vitesse-dark',
+        transformers: [
+          transformerInlayIconify(),
+        ],
+      },
+    )
+
+    expect(html.match(/<span class="[^"]* shiki-inlay-iconify">/g)).toEqual([
+      '<span class="map:airport shiki-inlay-iconify">',
+    ])
+  })
 })
