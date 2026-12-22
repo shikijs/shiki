@@ -1,8 +1,21 @@
 import type { ShikiTransformer } from '@shikijs/types'
-import type { Element } from 'hast'
+import type { Element, ElementContent, Root } from 'hast'
 import { splitSpaces } from '../shared/utils'
 
 const RE_SPACE_OR_TAB = /([ \t])/
+
+function collectLines(children: (ElementContent | Root)[]): (Element | Root)[] {
+  const lines: (Element | Root)[] = []
+  for (const child of children) {
+    if (child.type === 'element' && child.tagName === 'details')
+      lines.push(...collectLines(child.children))
+    else if (child.type === 'element' && child.tagName !== 'summary')
+      lines.push(child)
+    else if (child.type === 'root')
+      lines.push(child)
+  }
+  return lines
+}
 
 export interface TransformerRenderWhitespaceOptions {
   /**
@@ -50,9 +63,7 @@ export function transformerRenderWhitespace(
         : {
             children: [root],
           }
-      code.children.forEach((line) => {
-        if (line.type !== 'element' && line.type !== 'root')
-          return
+      collectLines(code.children).forEach((line) => {
         const elements = line.children.filter(token => token.type === 'element')
         const last = elements.length - 1
         line.children = line.children.flatMap((token) => {
