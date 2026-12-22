@@ -6,7 +6,7 @@ import { groupIconMdPlugin } from 'vitepress-plugin-group-icons'
 import { withMermaid } from 'vitepress-plugin-mermaid'
 import { version } from '../../package.json'
 import { transformerColorizedBrackets } from '../../packages/colorized-brackets/src'
-import { transformerMetaWordHighlight, transformerNotationWordHighlight, transformerRemoveNotationEscape } from '../../packages/transformers/src'
+import { transformerMetaWordHighlight, transformerNotationFold, transformerNotationWordHighlight, transformerRemoveNotationEscape } from '../../packages/transformers/src'
 import { createTwoslashWithInlineCache } from '../../packages/vitepress-twoslash/src/cache-inline'
 import { defaultHoverInfoProcessor } from '../../packages/vitepress-twoslash/src/index'
 import vite from './vite.config'
@@ -107,6 +107,9 @@ export default withTwoslashInlineCache(withMermaid(defineConfig({
       transformerMetaWordHighlight(),
       transformerNotationWordHighlight({
         matchAlgorithm: 'v3',
+      }),
+      transformerNotationFold({
+        matchRegion: false,
       }),
       {
         // Render custom themes with codeblocks

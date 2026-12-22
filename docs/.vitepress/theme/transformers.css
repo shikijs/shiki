@@ -44,6 +44,20 @@ pre.shiki .highlighted-word {
   border-radius: 4px;
 }
 
+pre.shiki details.fold {
+  display: block;
+}
+
+pre.shiki summary.fold-summary {
+  cursor: pointer;
+  opacity: 0.65;
+  user-select: none;
+}
+
+pre.shiki summary.fold-summary:empty::after {
+  content: '…';
+}
+
 .vp-doc [class*='language-'] pre {
   background-color: var(--shiki-light-bg, inherit);
 }

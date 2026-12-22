@@ -361,6 +361,108 @@ console.log('Info') // [!code info]
 
 ---
 
+### `transformerNotationFold`
+
+Use `[!code fold:start]` / `[!code fold:end]`, `[!code fold:N]`, or editor region comments (`#region` / `#endregion`) to wrap foldable code regions in native `<details>` / `<summary>` elements without client-side JavaScript. Arbitrary nesting and optional fold labels are supported.
+
+````md
+```ts
+// [\!code fold:start] Variables
+const a = 1
+
+// [\!code fold:start] Nested
+const b = 2
+// [\!code fold:end]
+// [\!code fold:end]
+
+console.log(a, b)
+```
+````
+
+Renders (with custom CSS rules):
+
+```ts
+// [!code fold:start] Variables
+const a = 1
+
+// [!code fold:start] Nested
+const b = 2
+// [!code fold:end]
+// [!code fold:end]
+
+console.log(a, b)
+```
+
+You can also use line counts (`// [!code fold:3] Label`) or editor region comments (`// #region Label` ... `// #endregion`, enabled by default via `matchRegion: true`):
+
+````md
+```ts
+// #region Helpers
+function add(a: number, b: number) {
+  return a + b
+}
+// #endregion
+```
+````
+
+- Outputs: `<details class="fold" open><summary class="fold-summary">Label</summary>...</details>`
+- The outer `<pre>` tag is modified: `<pre class="has-fold">`
+- Only applies in `'classic'` structure (`structure: 'inline'` is left untouched)
+
+Options:
+
+- `defaultOpen`: whether folded regions render expanded (`<details open>`). Default `true`.
+- `matchRegion`: also match `#region` / `#endregion` comments. Default `true`.
+- `classFold`: class for `<details>`. Default `'fold'`.
+- `classFoldSummary`: class for `<summary>`. Default `'fold-summary'`.
+- `classActivePre`: class added to `<pre>` when folds are present. Default `'has-fold'`.
+- `classActiveCode`: class added to `<code>` when folds are present.
+- `matchAlgorithm`: `'v1' | 'v3'`. Default `'v3'`.
+- `removeEmptyLines`: whether standalone notation comment lines are removed. Default `true`.
+
+::: details HTML Output
+
+```html
+<!-- Output (stripped of `style` attributes for clarity) -->
+<pre class="shiki has-fold">
+  <code>
+    <details class="fold" open>
+      <summary class="fold-summary">Variables</summary>
+      <span class="line"><span>let a = 1</span></span>
+      <details class="fold" open>
+        <summary class="fold-summary">Nested</summary>
+        <span class="line"><span>let b = 2</span></span>
+      </details>
+    </details>
+    <span class="line"><span>console.log(a, b)</span></span>
+  </code>
+</pre>
+```
+
+:::
+
+::: details Example CSS
+
+```css
+pre.shiki details.fold {
+  display: block;
+}
+
+pre.shiki summary.fold-summary {
+  cursor: pointer;
+  opacity: 0.65;
+  user-select: none;
+}
+
+pre.shiki summary.fold-summary:empty::after {
+  content: '…';
+}
+```
+
+:::
+
+---
+
 ### `transformerRenderWhitespace`
 
 Render whitespaces (tabs and spaces) as individual spans, with classes `tab` and `space`.
