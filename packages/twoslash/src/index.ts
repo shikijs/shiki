@@ -8,7 +8,7 @@ import { createTransformerFactory, rendererRich } from './core'
 
 export * from './core'
 
-export interface TransformerTwoslashIndexOptions extends TransformerTwoslashOptions, Pick<CreateTwoslashOptions, 'cache' | 'tsModule'> {
+export interface TransformerTwoslashIndexOptions extends TransformerTwoslashOptions, Pick<CreateTwoslashOptions, 'cache' | 'tsModule' | 'tsPackageDirectory'> {
   /**
    * Options for the default rich renderer.
    *
@@ -28,14 +28,19 @@ export function transformerTwoslash(options: TransformerTwoslashIndexOptions = {
     },
   }
 
-  // tsModule is a create-time option that must reach createTwoslasher directly.
-  // It can be set at the top level or inside twoslashOptions; top level takes precedence.
+  // tsModule and tsPackageDirectory are create-time options that must reach
+  // createTwoslasher directly. They can be set at the top level or inside
+  // twoslashOptions; top level takes precedence.
   const tsModule = options.tsModule || options.twoslashOptions?.tsModule
+  const tsPackageDirectory = options.tsPackageDirectory || options.twoslashOptions?.tsPackageDirectory
 
   // Only include when defined, passing `undefined` explicitly overrides the default
   // TypeScript module that twoslash sets internally, causing an immediate crash.
   if (tsModule) {
     twoslashOptions.tsModule = tsModule
+  }
+  if (tsPackageDirectory) {
+    twoslashOptions.tsPackageDirectory = tsPackageDirectory
   }
 
   const effectiveTsModule = tsModule || twoslashOptions.tsModule || ts
