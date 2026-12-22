@@ -173,6 +173,9 @@ export class Registry extends TextMateRegistry {
   }
 
   public loadLanguages(langs: LanguageRegistration[]): void {
+    const previousLangMap = new Map(this._langMap)
+    const previousLangGraph = new Map(this._langGraph)
+
     for (const lang of langs)
       this.resolveEmbeddedLanguages(lang)
 
@@ -182,6 +185,9 @@ export class Registry extends TextMateRegistry {
 
     const missingLangs = langsGraphArray.filter(([_, lang]) => !lang)
     if (missingLangs.length) {
+      this._langMap = previousLangMap
+      this._langGraph = previousLangGraph
+
       const dependents = langsGraphArray
         .filter(([_, lang]) => {
           if (!lang)

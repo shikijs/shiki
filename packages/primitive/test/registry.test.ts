@@ -24,6 +24,43 @@ describe('repro issue', () => {
       .toThrowError(RE_MISSING_LANG_ERROR)
   })
 
+  it('loads other languages after one failed with missing embedded languages', async () => {
+    const shiki = await createShikiPrimitiveAsync({
+      engine: createJavaScriptRegexEngine(),
+      themes: [],
+      langs: [],
+    })
+    const broken: LanguageRegistration = {
+      name: 'test-lang',
+      scopeName: 'source.test',
+      embeddedLanguages: ['missing-lang'],
+      patterns: [],
+      repository: {},
+    }
+    const other: LanguageRegistration = {
+      name: 'other-lang',
+      scopeName: 'source.other',
+      patterns: [],
+      repository: {},
+    }
+    const missing: LanguageRegistration = {
+      name: 'missing-lang',
+      scopeName: 'source.missing',
+      patterns: [],
+      repository: {},
+    }
+
+    await expect(shiki.loadLanguage(broken)).rejects.toThrowError(RE_MISSING_LANG_ERROR)
+
+    await shiki.loadLanguage(other)
+    expect(shiki.getLoadedLanguages()).toEqual(['other-lang'])
+
+    await expect(shiki.loadLanguage(broken)).rejects.toThrowError(RE_MISSING_LANG_ERROR)
+
+    await shiki.loadLanguage(broken, missing)
+    expect(shiki.getLoadedLanguages().sort()).toEqual(['missing-lang', 'other-lang', 'test-lang'])
+  })
+
   it('disposes grammars reloaded after a lazily embedded language loads', async () => {
     const shiki = await createShikiPrimitiveAsync({
       engine: createJavaScriptRegexEngine(),
