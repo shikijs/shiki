@@ -446,11 +446,15 @@ Options:
 ```css
 pre.shiki details.fold {
   display: block;
+  margin: 0;
+  padding: 0;
 }
 
 pre.shiki summary.fold-summary {
+  margin: 0;
+  padding: 0;
   cursor: pointer;
-  opacity: 0.65;
+  opacity: 0.75;
   user-select: none;
 }
 
