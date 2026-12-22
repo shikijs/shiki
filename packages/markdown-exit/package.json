@@ -35,11 +35,14 @@
     "dev": "tsdown --watch",
     "prepublishOnly": "nr build"
   },
+  "peerDependencies": {
+    "markdown-exit": "^1.0.0 || ^2.0.0"
+  },
   "dependencies": {
-    "markdown-exit": "catalog:integrations",
     "shiki": "workspace:*"
   },
   "devDependencies": {
-    "@shikijs/transformers": "workspace:*"
+    "@shikijs/transformers": "workspace:*",
+    "markdown-exit": "catalog:integrations"
   }
 }

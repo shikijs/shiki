@@ -69,6 +69,15 @@ export const bundledLanguagesInfo: BundledLanguageInfo[] = [
     'import': (() => import('@shikijs/langs/glsl')) as DynamicImportLanguageRegistration
   },
   {
+    'id': 'go-template',
+    'name': 'Go Template',
+    'aliases': [
+      'gotmpl',
+      'gotemplate'
+    ],
+    'import': (() => import('@shikijs/langs/go-template')) as DynamicImportLanguageRegistration
+  },
+  {
     'id': 'graphql',
     'name': 'GraphQL',
     'aliases': [
@@ -333,6 +342,11 @@ export const bundledLanguagesInfo: BundledLanguageInfo[] = [
     'import': (() => import('@shikijs/langs/tsx')) as DynamicImportLanguageRegistration
   },
   {
+    'id': 'tsx-tags',
+    'name': 'TSX with Tags',
+    'import': (() => import('@shikijs/langs/tsx-tags')) as DynamicImportLanguageRegistration
+  },
+  {
     'id': 'typescript',
     'name': 'TypeScript',
     'aliases': [
@@ -409,6 +423,9 @@ export type BundledLanguage =
   | 'elixir'
   | 'erb'
   | 'glsl'
+  | 'go-template'
+  | 'gotemplate'
+  | 'gotmpl'
   | 'gql'
   | 'graphql'
   | 'haml'
@@ -470,6 +487,7 @@ export type BundledLanguage =
   | 'ts-tags'
   | 'tsrx'
   | 'tsx'
+  | 'tsx-tags'
   | 'typescript'
   | 'vue'
   | 'vue-html'

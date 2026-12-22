@@ -1,4 +1,4 @@
-import { dump } from 'js-yaml'
+import { CORE_SCHEMA, dump } from 'js-yaml'
 import { x } from 'tinyexec'
 import { describe, expect, it } from 'vitest'
 import { getPackageExportsManifest } from 'vitest-package-exports'
@@ -47,6 +47,7 @@ describe('exports-snapshot', async () => {
         },
       })
       await expect(dump(manifest.exports, {
+        schema: CORE_SCHEMA,
         sortKeys: (a, b) => a.localeCompare(b),
       }))
         .toMatchFileSnapshot(`./exports/${pkg.name}.yaml`)

@@ -531,6 +531,15 @@ export const bundledLanguagesInfo: BundledLanguageInfo[] = [
     'import': (() => import('@shikijs/langs/go')) as DynamicImportLanguageRegistration
   },
   {
+    'id': 'go-template',
+    'name': 'Go Template',
+    'aliases': [
+      'gotmpl',
+      'gotemplate'
+    ],
+    'import': (() => import('@shikijs/langs/go-template')) as DynamicImportLanguageRegistration
+  },
+  {
     'id': 'graphql',
     'name': 'GraphQL',
     'aliases': [
@@ -1031,7 +1040,7 @@ export const bundledLanguagesInfo: BundledLanguageInfo[] = [
   },
   {
     'id': 'proto',
-    'name': 'Protocol Buffer 3',
+    'name': 'Protocol Buffers',
     'aliases': [
       'protobuf'
     ],
@@ -1407,6 +1416,11 @@ export const bundledLanguagesInfo: BundledLanguageInfo[] = [
     'import': (() => import('@shikijs/langs/tsx')) as DynamicImportLanguageRegistration
   },
   {
+    'id': 'tsx-tags',
+    'name': 'TSX with Tags',
+    'import': (() => import('@shikijs/langs/tsx-tags')) as DynamicImportLanguageRegistration
+  },
+  {
     'id': 'turtle',
     'name': 'Turtle',
     'import': (() => import('@shikijs/langs/turtle')) as DynamicImportLanguageRegistration
@@ -1711,6 +1725,9 @@ export type BundledLanguage =
   | 'gn'
   | 'gnuplot'
   | 'go'
+  | 'go-template'
+  | 'gotemplate'
+  | 'gotmpl'
   | 'gql'
   | 'graphql'
   | 'groovy'
@@ -1917,6 +1934,7 @@ export type BundledLanguage =
   | 'tsrx'
   | 'tsv'
   | 'tsx'
+  | 'tsx-tags'
   | 'turtle'
   | 'twig'
   | 'typ'

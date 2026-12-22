@@ -12,6 +12,7 @@ export default defineConfig({
     alias: [
       { find: '@shikijs/engine-oniguruma/wasm-inlined', replacement: new URL('./packages/engine-oniguruma/src/wasm-inlined.ts', import.meta.url).pathname },
       { find: /^svelte$/, replacement: new URL('./node_modules/svelte/src/index-client.js', import.meta.url).pathname },
+      { find: /^svelte\/internal\/init-operations$/, replacement: new URL('./node_modules/svelte/src/internal/init-operations.js', import.meta.url).pathname },
     ],
   },
   test: {
