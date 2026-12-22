@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { separateContinuousSpaces } from '../src/shared/utils'
+import { separateContinuousSpaces, splitSpaces } from '../src/shared/utils'
 
 describe('utils', () => {
   it('separateContinuousSpaces', () => {
@@ -27,5 +27,12 @@ describe('utils', () => {
       separateContinuousSpaces(['plugins:', ' ', ' ', '[']),
     )
       .toEqual(['plugins:', ' ', ' ', '['])
+  })
+
+  it('splitSpaces keeps whitespace-only parts as they are', () => {
+    expect(splitSpaces([' '], 'boundary'))
+      .toEqual([' '])
+    expect(splitSpaces([' ', '\t', ' '], 'boundary'))
+      .toEqual([' ', '\t', ' '])
   })
 })
