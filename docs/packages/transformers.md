@@ -857,6 +857,50 @@ const y = 2
 
 ---
 
+### `transformerInlayIconify`
+
+Render inline [Iconify](https://iconify.design) icon preview elements before matched icon names in code blocks, similar to [Iconify IntelliSense](https://github.com/antfu/vscode-iconify).
+
+To avoid bundling the Iconify collections list unless needed, this transformer is exported from a dedicated subpath `@shikijs/transformers/inlay-iconify` instead of the root package entry.
+
+```ts
+import { transformerInlayIconify } from '@shikijs/transformers/inlay-iconify'
+import { codeToHtml } from 'shiki'
+
+const html = await codeToHtml(code, {
+  lang: 'html',
+  theme: 'vitesse-dark',
+  transformers: [
+    transformerInlayIconify(), // [!code highlight]
+  ],
+})
+```
+
+For matched icon names such as `i-carbon:car` or `i-ph:acorn-duotone`, it inserts `<span class="{matched-icon-name} shiki-inlay-iconify"></span>` before the token. Pair it with [UnoCSS Icons](https://unocss.dev/presets/icons) (or customize the generated attributes via `getElementProps`) to render the actual icons.
+
+Options:
+
+- `class`: Additional class(es) added to the inlay element (`string | string[]`). Ignored when `getElementProps` is provided. Default `'shiki-inlay-iconify'`.
+- `prefix`: Icon name prefixes to match (`readonly string[]`). Default `['i-', '']`.
+- `elementTag`: Tag name for the inlay element. Default `'span'`.
+- `collections`: Iconify collection prefixes to match (`readonly string[]`). Defaults to `defaultCollections`.
+- `getElementProps`: Custom `(name: string) => Record<string, string> | undefined | null` callback to customize the inlay element attributes, or return `undefined` / `null` to skip an icon.
+
+::: details Example CSS
+
+```css
+.shiki-inlay-iconify {
+  display: inline-block;
+  width: 1.2em;
+  height: 1.2em;
+  vertical-align: sub;
+}
+```
+
+:::
+
+---
+
 ### `transformerColorHighlight`
 
 Highlight color literals inline with matching background colors and contrast-adjusted foreground colors. Supports hex codes (`#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`), CSS color functions (`rgb()`, `rgba()`, `hsl()`, `hsla()`, `hwb()`, `lab()`, `lch()`, `oklab()`, `oklch()`), and CSS named colors in CSS-like languages (`css`, `less`, `scss`, `sass`, `stylus`).

@@ -28,3 +28,7 @@
   defaultGetForegroundColor: function
   detectColorUsage: function
   transformerColorHighlight: function
+./inlay-iconify:
+  defaultCollections: object
+  detectIconUsage: function
+  transformerInlayIconify: function
