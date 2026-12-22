@@ -101,12 +101,15 @@ export function transformerInlayIconify(
           end: usage.end,
           alwaysWrap: true,
           transform: (el) => {
-            el.children.unshift({
-              type: 'element',
-              tagName: elementTag,
-              properties,
-              children: [],
-            })
+            el.children = [
+              {
+                type: 'element',
+                tagName: elementTag,
+                properties,
+                children: [],
+              },
+              ...el.children,
+            ]
           },
         })
       }

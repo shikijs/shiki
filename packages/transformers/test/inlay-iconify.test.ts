@@ -65,6 +65,27 @@ describe('transformerInlayIconify', () => {
     expect(html).toContain('<span class="i-svg-spinners-clock shiki-inlay-iconify"></span>')
   })
 
+  it('preserves surrounding quotes and sibling tokens after matched icon names', async () => {
+    const code = `<button class="i-carbon:car"></button>\n<div class="i-ph:acorn-duotone text-xl"></div>`
+    const html = await codeToHtml(code, {
+      lang: 'html',
+      theme: 'vitesse-dark',
+      transformers: [
+        transformerInlayIconify(),
+      ],
+    })
+
+    expect(html).toContain('<span class="i-carbon:car shiki-inlay-iconify"></span>')
+    expect(html).toContain('<span class="i-ph:acorn-duotone shiki-inlay-iconify"></span>')
+    const plainText = html
+      .replace(/<[^>]+>/g, '')
+      .replaceAll('&#x3C;', '<')
+      .replaceAll('&lt;', '<')
+      .replaceAll('&gt;', '>')
+      .replaceAll('&quot;', '"')
+    expect(plainText).toBe(code)
+  })
+
   it('does not mutate caller-supplied prefix and collections arrays', () => {
     const prefix = ['', 'i-', 'icon-']
     const collections = ['ph', 'carbon', 'svg-spinners']
