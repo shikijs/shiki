@@ -3,6 +3,7 @@ import { defineConfig } from 'tsdown'
 export default defineConfig({
   entry: [
     'src/index.ts',
+    'src/color-highlight.ts',
     'src/inlay-iconify.ts',
   ],
   dts: {
@@ -10,5 +11,7 @@ export default defineConfig({
       paths: {},
     },
   },
-  external: ['hast'],
+  deps: {
+    neverBundle: ['hast', 'colorjs.io'],
+  },
 })
