@@ -2,7 +2,7 @@ import type { ShikiTransformer } from '@shikijs/types'
 import type { Element, ElementContent } from 'hast'
 import type { NotationTransformerOptions } from '../shared/notation-transformer'
 import type { ParsedComments } from '../shared/parse-comments'
-import { parseComments, v1ClearEndCommentPrefix, v3ClearEndCommentPrefix } from '../shared/parse-comments'
+import { parseComments, removeJsxComment, v1ClearEndCommentPrefix, v3ClearEndCommentPrefix } from '../shared/parse-comments'
 
 const RE_NOTATION = /#?\s*\[!code\b(?:\\.|[^\]])*\]/gi
 const RE_NEXT_NOTATION = /#?[ \t]*\[!code\b/i
@@ -262,7 +262,7 @@ export function transformerNotationFold(
           linesToRemove.push(comment.line)
         }
         else if (isEmpty && comment.isJsxStyle) {
-          comment.line.children.splice(comment.line.children.indexOf(comment.token) - 1, 3)
+          removeJsxComment(comment.line, comment.token)
         }
         else if (isEmpty) {
           if (comment.additionalTokens) {

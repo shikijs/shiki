@@ -40,6 +40,95 @@ function getHastLines(root: Root): { classes: string[], text: string, childCount
     })
 }
 
+describe.each(['tsx', 'jsx'] as const)('notation in %s', (lang) => {
+  describe.each(['github-dark', 'github-light', 'vitesse-dark'] as const)('%s', (theme) => {
+    const options = {
+      lang,
+      theme,
+      transformers: [
+        transformerNotationHighlight(),
+      ],
+    }
+
+    it.each([
+      '<div /> {/* [!code highlight] */}',
+      '<div />{/* [!code highlight] */}',
+      '{/* [!code highlight] */}\n    <div />',
+    ])('removes the notation and highlights only the tag for %s', async (target) => {
+      const code = `const Test = () => (
+  <div>
+    ${target}
+  </div>
+)`
+      const lines = getHastLines(await codeToHast(code, options))
+      expect(lines.map(line => line.text.trim())).toEqual([
+        'const Test = () => (',
+        '<div>',
+        '<div />',
+        '</div>',
+        ')',
+      ])
+      expect(lines.filter(line => line.classes.includes('highlighted'))).toEqual([lines[2]])
+    })
+
+    it('preserves ordinary JSX comments and function bodies', async () => {
+      const code = `const Test = () => (
+  <div>
+    <div /> {/* keep me */}
+  </div>
+)
+function f() {/* [!code highlight] */}
+const fn = () => {/* [!code highlight] */}`
+      const lines = getHastLines(await codeToHast(code, options))
+      expect(lines[2].text.trim()).toBe('<div /> {/* keep me */}')
+      expect(lines[5].text).toBe('function f() {}')
+      expect(lines[6].text).toBe('const fn = () => {}')
+    })
+  })
+})
+
+it('removes JSX braces after word highlighting splits the tag token', async () => {
+  const lines = getHastLines(await codeToHast('<div>\n  <div /> {/* [!code word:<div />] */}\n</div>', {
+    lang: 'tsx',
+    theme: 'github-dark',
+    transformers: [
+      transformerNotationWordHighlight(),
+    ],
+  }))
+  expect(lines[1].text.trim()).toBe('<div />')
+})
+
+it('keeps parenthesized JSX text before a notation', async () => {
+  const lines = getHastLines(await codeToHast('<div>\n  Items ({count}) {/* [!code highlight] */}\n</div>', {
+    lang: 'jsx',
+    theme: 'vitesse-dark',
+    transformers: [
+      transformerNotationHighlight(),
+    ],
+  }))
+  expect(lines[1].text.trim()).toBe('Items ({count})')
+  expect(lines[1].classes).toContain('highlighted')
+})
+
+it('distinguishes JSX fragments from TypeScript generics', async () => {
+  const code = `class Box
+  <T> {/* [!code highlight] */}
+const Test = () => (
+  <> {/* [!code highlight] */}
+  </>
+)`
+  const lines = getHastLines(await codeToHast(code, {
+    lang: 'tsx',
+    theme: 'github-dark',
+    transformers: [
+      transformerNotationHighlight(),
+    ],
+  }))
+  expect(lines[1].text.trim()).toBe('<T> {}')
+  expect(lines[3].text.trim()).toBe('<>')
+  expect(lines[3].classes).toContain('highlighted')
+})
+
 describe('notation removeEmptyLines option', () => {
   it('preserves empty annotated line in transformerNotationHighlight when removeEmptyLines is false', async () => {
     const code = `hello.world() // [!code highlight]\n// [!code highlight]`

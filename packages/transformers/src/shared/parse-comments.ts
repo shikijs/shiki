@@ -1,4 +1,4 @@
-import type { Element, ElementContent } from 'hast'
+import type { Element, ElementContent, Text } from 'hast'
 import type { MatchAlgorithm } from './notation-transformer'
 
 const RE_SPLIT_COMMENT = /(\s+\/\/)/
@@ -106,7 +106,6 @@ export function parseComments(
 
       const isLast = i === elements.length - 1
       let match = matchToken(head.value, isLast)
-      let additionalTokens: Element[] | undefined
 
       // Handle multi-token comments (e.g., rose-pine theme splits "//" or "#" and " [!code --]" or " #region")
       // Check if current token might be the second part of a split comment
@@ -160,27 +159,17 @@ export function parseComments(
       if (!match)
         continue
 
-      if (jsx && !isLast && i !== 0) {
-        const isJsxStyle = isValue(elements[i - 1], '{') && isValue(elements[i + 1], '}')
-        out.push({
-          info: match,
-          line,
-          token,
-          isLineCommentOnly: elements.length === 3 && token.children.length === 1,
-          isJsxStyle,
-          additionalTokens,
-        })
-      }
-      else {
-        out.push({
-          info: match,
-          line,
-          token,
-          isLineCommentOnly: elements.length === 1 && token.children.length === 1,
-          isJsxStyle: false,
-          additionalTokens,
-        })
-      }
+      const jsxOpeningBrace = jsx
+        ? getJsxOpeningBrace(elements, i)
+        : undefined
+      const isStandaloneJsx = elements.length === 3 && jsxOpeningBrace?.value.trim() === '{'
+      out.push({
+        info: match,
+        line,
+        token,
+        isLineCommentOnly: token.children.length === 1 && (elements.length === 1 || isStandaloneJsx),
+        isJsxStyle: !!jsxOpeningBrace,
+      })
     }
   }
 
@@ -218,14 +207,47 @@ function matchSplitHtmlComment(elements: ElementContent[], end: number): {
   }
 }
 
-function isValue(element: ElementContent, value: string): boolean {
-  if (element.type !== 'element')
-    return false
+function tokenText(element: ElementContent | undefined): Text | undefined {
+  if (element?.type !== 'element')
+    return
   const text = element.children[0]
-  if (text.type !== 'text')
-    return false
+  if (text?.type === 'text')
+    return text
+}
 
-  return text.value.trim() === value
+function getJsxOpeningBrace(elements: ElementContent[], index: number): Text | undefined {
+  if (tokenText(elements[index + 1])?.value.trim() !== '}')
+    return
+
+  const opening = tokenText(elements[index - 1])
+  if (!opening?.value.trimEnd().endsWith('{'))
+    return
+
+  if (opening.value.trim() === '{') {
+    const previous = tokenText(elements[index - 2])?.value.trim()
+    if (previous === '=>')
+      return
+    if (previous?.endsWith(')') && elements.some(element => tokenText(element)?.value.trim() === 'function'))
+      return
+    return opening
+  }
+
+  if (/[</]>\s*\{\s*$/.test(opening.value))
+    return opening
+}
+
+export function removeJsxComment(line: Element, token: Element): void {
+  const index = line.children.indexOf(token)
+  const opening = tokenText(line.children[index - 1])
+  if (!opening)
+    return
+  if (opening.value.trim() === '{') {
+    line.children.splice(index - 1, 3)
+  }
+  else {
+    opening.value = opening.value.slice(0, opening.value.lastIndexOf('{')).trimEnd()
+    line.children.splice(index, 2)
+  }
 }
 
 /**
