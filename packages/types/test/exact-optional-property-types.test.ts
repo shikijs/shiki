@@ -8,6 +8,7 @@ it('supports exactOptionalPropertyTypes and preserves RequireKeys', () => {
 import type {
   BundledHighlighterOptions,
   CodeToHastOptions,
+  CodeToHastOptionsAsync,
   CodeToTokensBaseOptions,
   CodeToTokensOptions,
   CodeToTokensWithThemesOptions,
@@ -18,6 +19,7 @@ import type {
   RegexEngine,
   RequireKeys,
   ShikiTransformer,
+  ShikiTransformerAsync,
   ThemeRegistrationResolved,
   ThemedToken,
   TokensResult,
@@ -25,6 +27,7 @@ import type {
 
 declare function toTokens(options: CodeToTokensOptions<'ts', 'github-dark'>): TokensResult
 declare function toHast(options: CodeToHastOptions<'ts', 'github-dark'>): void
+declare function toHastAsync(options: CodeToHastOptionsAsync<'ts', 'github-dark'>): void
 declare function createCore(options: HighlighterCoreOptions): void
 declare function createBundled(options: BundledHighlighterOptions<'ts', 'github-dark'>): void
 
@@ -34,8 +37,10 @@ declare const maybeBool: boolean | undefined
 declare const maybeNum: number | undefined
 declare const maybeEngine: RegexEngine | undefined
 declare const maybeTransformers: ShikiTransformer[] | undefined
+declare const maybeAsyncTransformers: (ShikiTransformer | ShikiTransformerAsync)[] | undefined
 declare const maybeDecorations: DecorationItem[] | undefined
 declare const maybeTransformer: ShikiTransformer
+declare const maybeAsyncTransformer: ShikiTransformerAsync
 
 toTokens({
   lang: 'ts',
@@ -62,6 +67,14 @@ toHast({
   tabindex: undefined,
   meta: { __raw: maybeString },
   transformers: maybeTransformers,
+  decorations: maybeDecorations,
+  grammarState: maybeState,
+})
+
+toHastAsync({
+  lang: 'ts',
+  theme: 'github-dark',
+  transformers: maybeAsyncTransformers,
   decorations: maybeDecorations,
   grammarState: maybeState,
 })
@@ -102,6 +115,19 @@ const transformer: ShikiTransformer = {
   line: maybeTransformer.line,
   span: maybeTransformer.span,
   postprocess: maybeTransformer.postprocess,
+}
+
+const asyncTransformer: ShikiTransformerAsync = {
+  name: maybeString,
+  enforce: undefined,
+  preprocess: maybeAsyncTransformer.preprocess,
+  tokens: maybeAsyncTransformer.tokens,
+  root: maybeAsyncTransformer.root,
+  pre: maybeAsyncTransformer.pre,
+  code: maybeAsyncTransformer.code,
+  line: maybeAsyncTransformer.line,
+  span: maybeAsyncTransformer.span,
+  postprocess: maybeAsyncTransformer.postprocess,
 }
 
 const langReg: LanguageRegistration = {
@@ -169,7 +195,7 @@ const validThemes: RequiredThemes = { lang: 'ts', themes: { light: 'github-dark'
 // @ts-expect-error lang must not be undefined after RequireKeys
 const invalidThemesLang: RequiredThemes = { lang: undefined, themes: { light: 'github-dark' } }
 
-void [decoration, transformer, langReg, themeReg, tokensResult, validBase, invalidBaseLang, invalidBaseTheme, validThemes, invalidThemesLang]
+void [decoration, transformer, asyncTransformer, langReg, themeReg, tokensResult, validBase, invalidBaseLang, invalidBaseTheme, validThemes, invalidThemesLang]
 `
 
   const options: ts.CompilerOptions = {

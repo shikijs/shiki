@@ -1,8 +1,12 @@
 import type {
   CodeToHastOptions,
+  CodeToHastOptionsAsync,
   CodeToHastRenderOptions,
+  CodeToHastRenderOptionsAsync,
   GrammarState,
   ShikiPrimitive,
+  ShikiTransformer,
+  ShikiTransformerAsync,
   ShikiTransformerContext,
   ShikiTransformerContextCommon,
   ShikiTransformerContextSource,
@@ -15,6 +19,7 @@ import type {
 } from 'hast'
 
 import { getLastGrammarStateFromMap, setLastGrammarStateToMap } from '@shikijs/primitive'
+import { ShikiError } from '@shikijs/types'
 import { addClassToHast } from '../utils'
 import { getTransformers } from './_get-transformers'
 import {
@@ -25,26 +30,29 @@ import {
 } from './_internal'
 import { codeToTokens } from './code-to-tokens'
 
-export function codeToHast(
+export function isThenable(value: unknown): value is PromiseLike<unknown> {
+  return value != null && (typeof value === 'object' || typeof value === 'function') && typeof (value as PromiseLike<unknown>).then === 'function'
+}
+
+export function createTransformerContext(
   primitive: ShikiPrimitive,
-  code: string,
-  options: CodeToHastOptions,
-  transformerContext: ShikiTransformerContextCommon = {
+  options: CodeToHastOptions | CodeToHastOptionsAsync,
+): ShikiTransformerContextCommon {
+  return {
     meta: {},
-    options,
+    options: options as CodeToHastOptions,
     codeToHast: (_code, _options) => codeToHast(primitive, _code, _options),
     codeToTokens: (_code, _options) => codeToTokens(primitive, _code, _options),
-  },
-): Root {
-  const transformers = getTransformers(options)
-  let input = code
-
-  for (let i = 0; i < transformers.length; i++) {
-    const fn = transformers[i].preprocess
-    if (fn)
-      input = fn.call(transformerContext, input, options) || input
   }
+}
 
+function finalizeCodeToHast(
+  primitive: ShikiPrimitive,
+  input: string,
+  options: CodeToHastOptions | CodeToHastOptionsAsync,
+  transformers: (ShikiTransformer | ShikiTransformerAsync)[],
+  transformerContext: ShikiTransformerContextCommon,
+): Root {
   let {
     tokens,
     fg,
@@ -68,7 +76,7 @@ export function codeToHast(
     tokens = mergeAdjacentStyledTokens(tokens)
   }
 
-  const contextSource = {
+  const contextSource: ShikiTransformerContextSource = {
     ...transformerContext,
     get source() {
       return input
@@ -97,9 +105,49 @@ export function codeToHast(
   )
 }
 
+export function codeToHast(
+  primitive: ShikiPrimitive,
+  code: string,
+  options: CodeToHastOptions,
+  transformerContext: ShikiTransformerContextCommon = createTransformerContext(primitive, options),
+): Root {
+  const transformers = getTransformers(options)
+  let input = code
+
+  for (let i = 0; i < transformers.length; i++) {
+    const fn = transformers[i].preprocess
+    if (fn) {
+      const result = fn.call(transformerContext, input, options)
+      if (isThenable(result))
+        throw new ShikiError('Async transformer hook `preprocess` cannot be used in synchronous `codeToHast`. Use `codeToHastAsync` or `codeToHtmlAsync` instead.')
+      input = result || input
+    }
+  }
+
+  return finalizeCodeToHast(primitive, input, options, transformers, transformerContext)
+}
+
+export async function codeToHastAsync(
+  primitive: ShikiPrimitive,
+  code: string,
+  options: CodeToHastOptionsAsync,
+  transformerContext: ShikiTransformerContextCommon = createTransformerContext(primitive, options),
+): Promise<Root> {
+  const transformers = getTransformers(options)
+  let input = code
+
+  for (let i = 0; i < transformers.length; i++) {
+    const fn = transformers[i].preprocess
+    if (fn)
+      input = (await fn.call(transformerContext, input, options as CodeToHastOptions)) || input
+  }
+
+  return finalizeCodeToHast(primitive, input, options, transformers, transformerContext)
+}
+
 export function tokensToHast(
   tokens: ThemedToken[][],
-  options: CodeToHastRenderOptions,
+  options: CodeToHastRenderOptions | CodeToHastRenderOptionsAsync,
   transformerContext: ShikiTransformerContextSource,
   grammarState: GrammarState | undefined = getLastGrammarStateFromMap(tokens),
 ): Root {
@@ -185,7 +233,7 @@ export function tokensToHast(
       return tokens
     },
     get options() {
-      return options
+      return options as CodeToHastRenderOptions
     },
     get root() {
       return root

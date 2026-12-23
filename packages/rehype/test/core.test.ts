@@ -1,4 +1,5 @@
 import type { Root } from 'hast'
+import type { ShikiTransformerAsync } from 'shiki'
 import fs from 'node:fs/promises'
 import { createJavaScriptRegexEngine } from '@shikijs/engine-javascript'
 import javascript from '@shikijs/langs/javascript'
@@ -430,4 +431,148 @@ it('unwraps Root nodes cleanly with lazy loading and multiple children', async (
   expect(rootNodes).toHaveLength(1)
   const elements = tree.children.filter(c => c.type === 'element')
   expect(elements.map(e => e.tagName)).toEqual(['div', 'pre', 'div', 'pre'])
+})
+
+it('preserves processSync() when lazy: false and only sync transformers (including preprocess) are used', async () => {
+  using highlighter = await createHighlighter({
+    themes: ['vitesse-light'],
+    langs: ['javascript'],
+  })
+
+  const file = unified()
+    .use(remarkParse)
+    .use(remarkRehype)
+    .use(rehypeShikiFromHighlighter, highlighter, {
+      theme: 'vitesse-light',
+      transformers: [
+        {
+          name: 'sync-preprocess',
+          preprocess(code) {
+            return code.replace('oldVal', 'newVal')
+          },
+        },
+      ],
+    })
+    .use(rehypeStringify)
+    .processSync('```js\nconst oldVal = 1\n```')
+
+  expect(file.toString()).toContain('newVal')
+  expect(file.toString()).not.toContain('oldVal')
+})
+
+it('supports ShikiTransformerAsync with lazy: false and lazy: true', async () => {
+  using highlighter = await createHighlighter({
+    themes: ['vitesse-light'],
+    langs: ['javascript'],
+  })
+
+  const asyncTransformer: ShikiTransformerAsync = {
+    name: 'rehype-async',
+    async preprocess(code) {
+      await new Promise(resolve => setTimeout(resolve, 5))
+      return code.replace('BEFORE', 'AFTER')
+    },
+  }
+
+  const nonLazyFile = await unified()
+    .use(remarkParse)
+    .use(remarkRehype)
+    .use(rehypeShikiFromHighlighter, highlighter, {
+      theme: 'vitesse-light',
+      transformers: [asyncTransformer],
+    })
+    .use(rehypeStringify)
+    .process('```js\nconst BEFORE = 1\n```')
+
+  expect(nonLazyFile.toString()).toContain('AFTER')
+  expect(nonLazyFile.toString()).not.toContain('BEFORE')
+
+  const lazyFile = await unified()
+    .use(remarkParse)
+    .use(remarkRehype)
+    .use(rehypeShikiFromHighlighter, highlighter, {
+      lazy: true,
+      theme: 'vitesse-light',
+      transformers: [asyncTransformer],
+    })
+    .use(rehypeStringify)
+    .process('```ts\nconst BEFORE: number = 1\n```')
+
+  expect(lazyFile.toString()).toContain('AFTER')
+  expect(lazyFile.toString()).not.toContain('BEFORE')
+})
+
+it('does not let fallbackLanguage swallow transformer errors (lazy: true and lazy: false)', async () => {
+  using highlighter = await createHighlighter({
+    themes: ['vitesse-light'],
+    langs: ['javascript', 'text'],
+  })
+
+  const onFallback = vi.fn()
+  const failingTransformer: ShikiTransformerAsync = {
+    name: 'failing-async',
+    async preprocess() {
+      throw new Error('Transformer boom')
+    },
+  }
+
+  await expect(
+    unified()
+      .use(remarkParse)
+      .use(remarkRehype)
+      .use(rehypeShikiFromHighlighter, highlighter, {
+        lazy: true,
+        theme: 'vitesse-light',
+        fallbackLanguage: 'text',
+        onFallback,
+        transformers: [failingTransformer],
+      })
+      .use(rehypeStringify)
+      .process('```ts\nconst a = 1\n```'),
+  ).rejects.toThrow('Transformer boom')
+
+  expect(onFallback).not.toHaveBeenCalled()
+
+  // Also verify with sync transformer throwing when lazy: true
+  const failingSyncTransformer = {
+    name: 'failing-sync',
+    preprocess() {
+      throw new Error('Sync transformer boom')
+    },
+  }
+
+  await expect(
+    unified()
+      .use(remarkParse)
+      .use(remarkRehype)
+      .use(rehypeShikiFromHighlighter, highlighter, {
+        lazy: true,
+        theme: 'vitesse-light',
+        fallbackLanguage: 'text',
+        onFallback,
+        transformers: [failingSyncTransformer],
+      })
+      .use(rehypeStringify)
+      .process('```python\nx = 1\n```'),
+  ).rejects.toThrow('Sync transformer boom')
+
+  expect(onFallback).not.toHaveBeenCalled()
+
+  // And with lazy: false
+  await expect(
+    unified()
+      .use(remarkParse)
+      .use(remarkRehype)
+      .use(rehypeShikiFromHighlighter, highlighter, {
+        lazy: false,
+        theme: 'vitesse-light',
+        fallbackLanguage: 'text',
+        onFallback,
+        transformers: [failingTransformer],
+      })
+      .use(rehypeStringify)
+      .process('```js\nconst a = 1\n```'),
+  ).rejects.toThrow('Transformer boom')
+
+  expect(onFallback).not.toHaveBeenCalled()
 })

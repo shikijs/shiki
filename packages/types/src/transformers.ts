@@ -1,12 +1,20 @@
 import type { Element, Root } from 'hast'
 import type { CodeToHastOptions } from './options'
 import type { CodeToTokensOptions, ThemedToken, TokensResult } from './tokens'
+import type { Awaitable } from './utils'
 
 export interface TransformerOptions {
   /**
    * Transformers for the Shiki pipeline.
    */
   transformers?: ShikiTransformer[] | undefined
+}
+
+export interface TransformerOptionsAsync {
+  /**
+   * Transformers for the Shiki pipeline, supporting async `preprocess` and `postprocess` hooks.
+   */
+  transformers?: (ShikiTransformer | ShikiTransformerAsync)[] | undefined
 }
 
 export interface ShikiTransformerContextMeta { }
@@ -98,4 +106,16 @@ export interface ShikiTransformer {
    * This hook will only be called with `codeToHtml`.
    */
   postprocess?: ((this: ShikiTransformerContextCommon, html: string, options: CodeToHastOptions) => string | void) | undefined
+}
+
+export interface ShikiTransformerAsync extends Omit<ShikiTransformer, 'preprocess' | 'postprocess'> {
+  /**
+   * Transform the raw input code before passing to the highlighter.
+   */
+  preprocess?: ((this: ShikiTransformerContextCommon, code: string, options: CodeToHastOptions) => Awaitable<string | void>) | undefined
+  /**
+   * Transform the generated HTML string before returning.
+   * This hook will only be called with `codeToHtml` / `codeToHtmlAsync`.
+   */
+  postprocess?: ((this: ShikiTransformerContextCommon, html: string, options: CodeToHastOptions) => Awaitable<string | void>) | undefined
 }

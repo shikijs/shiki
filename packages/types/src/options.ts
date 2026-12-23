@@ -3,7 +3,7 @@ import type { RegexEngine } from './engines'
 import type { LanguageInput, LanguageRegistration, SpecialLanguage } from './langs'
 import type { SpecialTheme, ThemeInput, ThemeRegistrationAny } from './themes'
 import type { TokenizeWithThemeOptions, TokensResult } from './tokens'
-import type { TransformerOptions } from './transformers'
+import type { TransformerOptions, TransformerOptionsAsync } from './transformers'
 import type { Awaitable, MaybeArray, StringLiteralUnion } from './utils'
 
 export interface HighlighterCoreOptions<Sync extends boolean = false> {
@@ -138,6 +138,12 @@ export type CodeToHastOptions<Languages extends string = string, Themes extends 
     & CodeOptionsThemes<Themes>
     & CodeOptionsMeta
 
+export type CodeToHastOptionsAsync<Languages extends string = string, Themes extends string = string>
+  = & Omit<CodeToHastOptionsCommon<Languages>, 'transformers'>
+    & TransformerOptionsAsync
+    & CodeOptionsThemes<Themes>
+    & CodeOptionsMeta
+
 export interface CodeToHastOptionsCommon<Languages extends string = string>
   extends
   TransformerOptions,
@@ -225,3 +231,8 @@ export interface CodeToHastRenderOptionsCommon extends TransformerOptions, Omit<
 }
 
 export type CodeToHastRenderOptions = CodeToHastRenderOptionsCommon & CodeToHastOptions
+
+export type CodeToHastRenderOptionsAsync
+  = & Omit<CodeToHastRenderOptionsCommon, 'transformers'>
+    & TransformerOptionsAsync
+    & CodeToHastOptionsAsync

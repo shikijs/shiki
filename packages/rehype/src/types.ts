@@ -4,7 +4,7 @@ import type {
   CodeOptionsMeta,
   CodeOptionsThemes,
   CodeToHastOptionsCommon,
-  TransformerOptions,
+  TransformerOptionsAsync,
 } from 'shiki'
 
 export interface MapLike<K = any, V = any> {
@@ -93,7 +93,7 @@ export interface RehypeShikiExtraOptions {
 
 export type RehypeShikiCoreOptions
   = & CodeOptionsThemes<BuiltinTheme>
-    & TransformerOptions
+    & TransformerOptionsAsync
     & CodeOptionsMeta
     & RehypeShikiExtraOptions
-    & Omit<CodeToHastOptionsCommon, 'lang'>
+    & Omit<CodeToHastOptionsCommon, 'lang' | 'transformers'>
