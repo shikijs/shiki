@@ -3,8 +3,8 @@ export * from './constructors/bundle-factory'
 export * from './constructors/highlighter'
 
 // Low-level Highlighting
-export { codeToHast, tokensToHast } from './highlight/code-to-hast'
-export { codeToHtml, hastToHtml } from './highlight/code-to-html'
+export { codeToHast, codeToHastAsync, tokensToHast } from './highlight/code-to-hast'
+export { codeToHtml, codeToHtmlAsync, hastToHtml } from './highlight/code-to-html'
 export { codeToTokens } from './highlight/code-to-tokens'
 export { tokenizeAnsiWithTheme } from './highlight/code-to-tokens-ansi'
 export { codeToTokensBase, getLastGrammarState, tokenizeWithTheme } from './highlight/code-to-tokens-base'

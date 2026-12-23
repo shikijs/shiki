@@ -34,7 +34,9 @@ export const createHighlighter = /* @__PURE__ */ createBundledHighlighter<
 
 export const {
   codeToHtml,
+  codeToHtmlAsync,
   codeToHast,
+  codeToHastAsync,
   codeToTokensBase,
   codeToTokens,
   codeToTokensWithThemes,

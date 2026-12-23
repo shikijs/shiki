@@ -2,6 +2,7 @@ import type {
   Awaitable,
   BundledHighlighterOptions,
   CodeToHastOptions,
+  CodeToHastOptionsAsync,
   CodeToTokensBaseOptions,
   CodeToTokensOptions,
   CodeToTokensWithThemesOptions,
@@ -122,20 +123,30 @@ export function createBundledHighlighter<BundledLangs extends string, BundledThe
 
 export interface ShorthandsBundle<L extends string, T extends string> {
   /**
-   * Shorthand for `codeToHtml` with auto-loaded theme and language.
-   * A singleton highlighter it maintained internally.
+   * Shorthand for `codeToHtmlAsync` with auto-loaded theme and language.
+   * A singleton highlighter is maintained internally.
    *
-   * Differences from `highlighter.codeToHtml()`, this function is async.
+   * Differences from `highlighter.codeToHtml()`, this function is async and supports async transformers.
    */
-  codeToHtml: (code: string, options: CodeToHastOptions<L, T>) => Promise<string>
+  codeToHtml: (code: string, options: CodeToHastOptionsAsync<L, T>) => Promise<string>
 
   /**
-   * Shorthand for `codeToHtml` with auto-loaded theme and language.
-   * A singleton highlighter it maintained internally.
-   *
-   * Differences from `highlighter.codeToHtml()`, this function is async.
+   * Alias of `codeToHtml` shorthand with auto-loaded theme and language.
    */
-  codeToHast: (code: string, options: CodeToHastOptions<L, T>) => Promise<Root>
+  codeToHtmlAsync: (code: string, options: CodeToHastOptionsAsync<L, T>) => Promise<string>
+
+  /**
+   * Shorthand for `codeToHastAsync` with auto-loaded theme and language.
+   * A singleton highlighter is maintained internally.
+   *
+   * Differences from `highlighter.codeToHast()`, this function is async and supports async transformers.
+   */
+  codeToHast: (code: string, options: CodeToHastOptionsAsync<L, T>) => Promise<Root>
+
+  /**
+   * Alias of `codeToHast` shorthand with auto-loaded theme and language.
+   */
+  codeToHastAsync: (code: string, options: CodeToHastOptionsAsync<L, T>) => Promise<Root>
 
   /**
    * Shorthand for `codeToTokens` with auto-loaded theme and language.
@@ -225,7 +236,7 @@ export function createSingletonShorthands<L extends string, T extends string>(
 
   async function get(
     code: string,
-    options: CodeToTokensOptions<L, T> | CodeToHastOptions<L, T> | CodeToTokensBaseOptions<L, T>,
+    options: CodeToTokensOptions<L, T> | CodeToHastOptions<L, T> | CodeToHastOptionsAsync<L, T> | CodeToTokensBaseOptions<L, T>,
   ): Promise<HighlighterGeneric<L, T>> {
     let themes: T[] = []
     if ('themes' in options && options.themes)
@@ -261,20 +272,26 @@ export function createSingletonShorthands<L extends string, T extends string>(
     return shiki.getLastGrammarState(code)
   }
 
+  async function codeToHtml(code: string, options: CodeToHastOptionsAsync<L, T>): Promise<string> {
+    const shiki = await get(code, options)
+    return shiki.codeToHtmlAsync(code, options)
+  }
+
+  async function codeToHast(code: string, options: CodeToHastOptionsAsync<L, T>): Promise<Root> {
+    const shiki = await get(code, options)
+    return shiki.codeToHastAsync(code, options)
+  }
+
   return {
     getSingletonHighlighter(options) {
       return getSingletonHighlighter(options)
     },
 
-    async codeToHtml(code, options) {
-      const shiki = await get(code, options)
-      return shiki.codeToHtml(code, options)
-    },
+    codeToHtml,
+    codeToHtmlAsync: codeToHtml,
 
-    async codeToHast(code, options) {
-      const shiki = await get(code, options)
-      return shiki.codeToHast(code, options)
-    },
+    codeToHast,
+    codeToHastAsync: codeToHast,
 
     async codeToTokens(code, options) {
       const shiki = await get(code, options)
