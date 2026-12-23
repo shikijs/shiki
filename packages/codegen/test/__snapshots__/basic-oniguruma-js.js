@@ -2,6 +2,7 @@
 import {
   createBundledHighlighter,
   createSingletonShorthands,
+  guessEmbeddedLanguages,
 } from '@shikijs/core'
 import { createOnigurumaEngine } from '@shikijs/engine-oniguruma'
 
@@ -36,7 +37,9 @@ const {
   codeToTokensWithThemes,
   getSingletonHighlighter,
   getLastGrammarState,
-} = /* @__PURE__ */ createSingletonShorthands(createHighlighter)
+} = /* @__PURE__ */ createSingletonShorthands(createHighlighter, {
+  guessEmbeddedLanguages,
+})
 
 export {
   bundledLanguages,
