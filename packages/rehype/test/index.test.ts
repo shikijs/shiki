@@ -1,3 +1,4 @@
+import type { ShikiTransformerAsync } from 'shiki'
 import fs from 'node:fs/promises'
 import { transformerMetaHighlight, transformerMetaWordHighlight } from '@shikijs/transformers'
 import rehypeStringify from 'rehype-stringify'
@@ -116,4 +117,35 @@ it('does not add extra trailing blank line', async () => {
 
   const lineCount = file.toString().match(RE_LINE_CLASS)?.length ?? 0
   expect(lineCount).toEqual(1)
+})
+
+it('supports async transformers (both async function and promise-returning function)', async () => {
+  const asyncFnTransformer: ShikiTransformerAsync = {
+    name: 'async-fn',
+    async preprocess(code) {
+      await Promise.resolve()
+      return code.replace('foo', 'bar')
+    },
+  }
+
+  const promiseFnTransformer: ShikiTransformerAsync = {
+    name: 'promise-fn',
+    preprocess(code) {
+      return Promise.resolve(code.replace('bar', 'baz'))
+    },
+  }
+
+  const file = await unified()
+    .use(remarkParse)
+    .use(remarkRehype)
+    .use(rehypeShiki, {
+      theme: 'vitesse-light',
+      langs: ['js'],
+      transformers: [asyncFnTransformer, promiseFnTransformer],
+    })
+    .use(rehypeStringify)
+    .process('```js\nconst foo = 1\n```')
+
+  expect(file.toString()).toContain('baz')
+  expect(file.toString()).not.toContain('foo')
 })
