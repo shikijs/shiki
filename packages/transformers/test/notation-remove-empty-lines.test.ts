@@ -71,18 +71,22 @@ describe.each(['tsx', 'jsx'] as const)('notation in %s', (lang) => {
       expect(lines.filter(line => line.classes.includes('highlighted'))).toEqual([lines[2]])
     })
 
-    it('preserves ordinary JSX comments and function bodies', async () => {
+    it('preserves ordinary JSX comments and JavaScript braces', async () => {
       const code = `const Test = () => (
   <div>
     <div /> {/* keep me */}
   </div>
 )
 function f() {/* [!code highlight] */}
-const fn = () => {/* [!code highlight] */}`
+const fn = () => {/* [!code highlight] */}
+const count = 1 /* [!code highlight] */
+const obj = { count: 1 /* [!code highlight] */ }`
       const lines = getHastLines(await codeToHast(code, options))
       expect(lines[2].text.trim()).toBe('<div /> {/* keep me */}')
       expect(lines[5].text).toBe('function f() {}')
       expect(lines[6].text).toBe('const fn = () => {}')
+      expect(lines[7].text).toBe('const count = 1')
+      expect(lines[8].text).toBe('const obj = { count: 1 }')
     })
   })
 })
