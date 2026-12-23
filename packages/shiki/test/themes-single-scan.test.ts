@@ -83,6 +83,21 @@ describe('codeToTokensWithThemes scans once', () => {
     }
   }
 
+  for (const [lang, code] of Object.entries(samples) as [BundledLanguage, string][]) {
+    for (const includeExplanation of [true, 'scopeName'] as const) {
+      it(`explains ${lang} tokens with the first theme, includeExplanation: ${includeExplanation}`, () => {
+        for (const themes of themeSets) {
+          const tokens = highlighter.codeToTokensWithThemes(code, { lang, themes, includeExplanation })
+          const [expected] = alignThemesTokenization(
+            ...Object.values(themes).map(theme => highlighter.codeToTokensBase(code, { lang, theme, includeExplanation })),
+          )
+          expect(tokens.map(line => line.map(t => [t.content, t.offset, t.explanation])))
+            .toEqual(expected.map(line => line.map(t => [t.content, t.offset, t.explanation])))
+        }
+      })
+    }
+  }
+
   it('continues from a grammar state', () => {
     const themes = themeSets[1]
     const [head, tail] = ['```ts\nconst a = `x', 'y`\n```\nplain']
@@ -119,7 +134,7 @@ describe('codeToTokensWithThemes scans once', () => {
     expect(() => highlighter.codeToTokensWithThemes('1', { lang: 'json', themes, grammarState: state })).not.toThrow()
   })
 
-  it('tokenizes each line once', () => {
+  it.each([false, true, 'scopeName'] as const)('tokenizes each line once, includeExplanation: %s', (includeExplanation) => {
     const grammar = highlighter.getLanguage('ts')
     const tokenizeLine = grammar.tokenizeLine.bind(grammar)
     const tokenizeLine2 = grammar.tokenizeLine2.bind(grammar)
@@ -133,7 +148,7 @@ describe('codeToTokensWithThemes scans once', () => {
       return tokenizeLine2(...args)
     }
     try {
-      highlighter.codeToTokensWithThemes(samples.ts!, { lang: 'ts', themes: themeSets[1] })
+      highlighter.codeToTokensWithThemes(samples.ts!, { lang: 'ts', themes: themeSets[1], includeExplanation })
     }
     finally {
       delete (grammar as any).tokenizeLine

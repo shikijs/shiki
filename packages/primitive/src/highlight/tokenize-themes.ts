@@ -1,6 +1,7 @@
 import type {
   CodeToTokensWithThemesOptions,
   ShikiPrimitive,
+  ThemedTokenExplanation,
   ThemedTokenWithVariants,
   ThemeRegistrationAny,
   TokenStyles,
@@ -9,6 +10,7 @@ import type { FontStyle, IToken, StateStack, StateStackImpl } from '@shikijs/vsc
 import { EncodedTokenMetadata, INITIAL } from '@shikijs/vscode-textmate'
 import { getGrammarStack, GrammarState } from '../textmate/grammar-state'
 import { applyColorReplacements, isNoneTheme, isPlainLang, resolveColorReplacements, splitLines } from '../utils'
+import { createScopesExplainer } from './code-to-tokens-base'
 
 /**
  * The parts of vscode-textmate's `Grammar` we need. They exist on every grammar at runtime,
@@ -81,8 +83,9 @@ export function tokenizeWithThemesMerged(
   themes: Array<{ color: string, theme: ThemeRegistrationAny | string }>,
   options: CodeToTokensWithThemesOptions,
 ): MergedThemesResult | undefined {
+  const { includeExplanation = false } = options
   const lang = primitive.resolveLangAlias(options.lang || 'text')
-  if (isPlainLang(lang) || lang === 'ansi' || themes.some(t => isNoneTheme(t.theme)) || options.includeExplanation)
+  if (isPlainLang(lang) || lang === 'ansi' || themes.some(t => isNoneTheme(t.theme)) || includeExplanation === 'tokenType')
     return
 
   // Same order as `codeToTokensBase`, so the same error is thrown first
@@ -169,6 +172,9 @@ export function tokenizeWithThemesMerged(
           startIndex: token.startIndex,
           node,
           brackets: matchBrackets && brackets!.match(scopes),
+          scopes: includeExplanation
+            ? scopes
+            : undefined,
         }
       }
       tokens[li] = scannedLine
@@ -271,6 +277,12 @@ export function tokenizeWithThemesMerged(
     themeStacks[themeNames[themeIndex]] = themeStack
   }
 
+  // Explanations come from the first theme only. Tokens split because of another theme share
+  // the explanation of the whole first-theme token.
+  const explainScopes = includeExplanation
+    ? createScopesExplainer(firstTheme, includeExplanation)
+    : undefined
+
   // Emit aligned `ThemedTokenWithVariants[][]` in a single pass!
   const lineCount = lines.length
   const mergedTokens: ThemedTokenWithVariants[][] = []
@@ -299,6 +311,7 @@ export function tokenizeWithThemesMerged(
               content: line,
               offset: lineOffset,
               variants: makeSkippedVariants(),
+              ...(explainScopes && { explanation: undefined }),
             },
           ]
       continue
@@ -309,6 +322,15 @@ export function tokenizeWithThemesMerged(
     let start = -1
     let prevNode: ScopeNode | null | undefined
     let prevBrackets = false
+    let explanation: ThemedTokenExplanation[] | undefined
+
+    const explain = (index: number): void => {
+      const { startIndex, scopes } = lineTokens[index]
+      explanation!.push({
+        content: line.substring(startIndex, lineTokens[index + 1]?.startIndex ?? lineLen),
+        scopes: explainScopes!(scopes!),
+      })
+    }
 
     for (let j = 0, tokLen = lineTokens.length; j < tokLen; j++) {
       const tok = lineTokens[j]
@@ -316,8 +338,11 @@ export function tokenizeWithThemesMerged(
       const hasBracket = bracketsAlways || tok.brackets
 
       // Fast path: identical scope node and bracket flag => identical metadata in every theme
-      if (start !== -1 && node === prevNode && hasBracket === prevBrackets)
+      if (start !== -1 && node === prevNode && hasBracket === prevBrackets) {
+        if (explainScopes)
+          explain(j)
         continue
+      }
 
       let allSame = start !== -1
       for (let t = 0; t < themeCount; t++) {
@@ -332,6 +357,8 @@ export function tokenizeWithThemesMerged(
       if (allSame) {
         prevNode = node
         prevBrackets = hasBracket
+        if (explainScopes)
+          explain(j)
         continue
       }
 
@@ -349,6 +376,14 @@ export function tokenizeWithThemesMerged(
           offset: lineOffset + start,
           variants,
         })
+        if (explainScopes)
+          actual.at(-1)!.explanation = explanation
+      }
+
+      if (explainScopes) {
+        if (start === -1 || nextMeta[0] !== curMeta[0])
+          explanation = []
+        explain(j)
       }
 
       start = tok.startIndex
@@ -371,6 +406,8 @@ export function tokenizeWithThemesMerged(
         offset: lineOffset + start,
         variants,
       })
+      if (explainScopes)
+        actual.at(-1)!.explanation = explanation
     }
     mergedTokens[i] = actual
   }
@@ -423,4 +460,6 @@ interface ScannedToken {
   startIndex: number
   node: ScopeNode | null
   brackets: boolean
+  /** Only kept when an explanation is requested */
+  scopes: string[] | undefined
 }
