@@ -1,4 +1,6 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { codeToHtml } from 'shiki'
 import { expect, it } from 'vitest'
 import { codegen } from '../src'
@@ -39,11 +41,11 @@ it('highlights bundled languages in Markdown fences on the first call', async ({
     engine: 'javascript',
     typescript: false,
   })
-  const dir = await mkdtemp(new URL('../../shiki/.codegen-', import.meta.url))
+  const dir = await mkdtemp(join(import.meta.dirname, '../../shiki/.codegen-'))
   onTestFinished(() => rm(dir, { recursive: true, force: true }))
-  const file = `${dir}/doc.mjs`
+  const file = join(dir, 'doc.mjs')
   await writeFile(file, code)
-  const bundle = await import(file)
+  const bundle = await import(pathToFileURL(file).href)
 
   const markdown = '```js\nconst x = 1\n```'
   const options = { lang: 'markdown', theme: 'github-dark' } as const
