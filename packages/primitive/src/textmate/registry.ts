@@ -95,6 +95,30 @@ export class Registry extends TextMateRegistry {
     return this._resolvedGrammars.get(name)
   }
 
+  // Share the line's time limit with the scanners (see `Resolver#deadline`), so the retokenization
+  // of captures, which TextMate runs without a limit, stops at the limit too
+  private applyTimeLimit(grammar: Grammar): void {
+    const resolver = this._resolver
+    const wrap = <T extends (lineText: string, prevState: any, timeLimit?: number) => any>(tokenize: T): T =>
+      function (this: Grammar, lineText, prevState, timeLimit) {
+        if (!timeLimit || timeLimit <= 0)
+          return tokenize.call(this, lineText, prevState, timeLimit)
+        const previousLimit = resolver.timeLimit
+        const previousDeadline = resolver.deadline
+        resolver.timeLimit = timeLimit
+        resolver.deadline = 0
+        try {
+          return tokenize.call(this, lineText, prevState, timeLimit)
+        }
+        finally {
+          resolver.timeLimit = previousLimit
+          resolver.deadline = previousDeadline
+        }
+      } as T
+    grammar.tokenizeLine = wrap(grammar.tokenizeLine)
+    grammar.tokenizeLine2 = wrap(grammar.tokenizeLine2)
+  }
+
   public loadLanguage(lang: LanguageRegistration): void {
     if (this.getGrammar(lang.name))
       return
@@ -116,6 +140,7 @@ export class Registry extends TextMateRegistry {
     this._syncRegistry._rawGrammars.set(lang.scopeName, lang)
     const g = this.loadGrammarWithConfiguration(lang.scopeName, 1, grammarConfig) as Grammar
     g.name = lang.name
+    this.applyTimeLimit(g)
     this._resolvedGrammars.set(lang.name, g)
     if (lang.aliases) {
       lang.aliases.forEach((alias) => {
