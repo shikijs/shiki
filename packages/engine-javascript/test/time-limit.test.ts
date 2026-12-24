@@ -1,0 +1,112 @@
+import type { LanguageRegistration, RegexEngine } from '@shikijs/types'
+import { codeToTokensBase, createShikiPrimitive } from '@shikijs/primitive'
+import { describe, expect, it } from 'vitest'
+import { createJavaScriptRegexEngine } from '../src'
+
+// Every search costs a fixed amount of time, like a slow pattern on a long line
+const SEARCH_COST_MS = 5
+
+function createSlowEngine(): RegexEngine {
+  const engine = createJavaScriptRegexEngine()
+  return {
+    ...engine,
+    createScanner(patterns) {
+      const scanner = engine.createScanner(patterns)
+      const find = scanner.findNextMatchSync.bind(scanner)
+      scanner.findNextMatchSync = (string, start, options) => {
+        const end = performance.now() + SEARCH_COST_MS
+        while (performance.now() < end) { /* busy wait */ }
+        return find(string, start, options)
+      }
+      return scanner
+    },
+  }
+}
+
+// The whole line is one match, whose capture is tokenized again with `patterns` (`handleCaptures`)
+const lang: LanguageRegistration = {
+  name: 'captures',
+  scopeName: 'source.captures',
+  repository: {},
+  patterns: [
+    {
+      match: '^(.*)$',
+      captures: {
+        1: {
+          patterns: [
+            { match: 'x', name: 'keyword.x' },
+          ],
+        },
+      },
+    },
+  ],
+}
+
+const ITEMS = 400 // 400 searches in the capture, about 2 seconds without a limit
+// `x` is highlighted and `y` is not, so every `x` is its own token
+const unit = 'xy'
+const line = unit.repeat(ITEMS)
+
+async function tokenize(tokenizeTimeLimit: number, code = line) {
+  const primitive = createShikiPrimitive({
+    themes: [
+      {
+        name: 'test',
+        type: 'dark',
+        settings: [
+          {
+            settings: { foreground: '#ffffff' },
+          },
+          {
+            scope: 'keyword.x',
+            settings: { foreground: '#ff0000' },
+          },
+        ],
+      },
+    ],
+    langs: [lang],
+    engine: createSlowEngine(),
+  })
+  const start = performance.now()
+  const tokens = codeToTokensBase(primitive, code, {
+    lang: 'captures',
+    theme: 'test',
+    tokenizeTimeLimit,
+  })
+  return { tokens, elapsed: performance.now() - start }
+}
+
+describe('tokenizeTimeLimit', () => {
+  it('stops retokenizing captures when the limit is reached', async () => {
+    const { tokens, elapsed } = await tokenize(200)
+    // Without the limit this takes ITEMS * SEARCH_COST_MS (2s)
+    expect(elapsed).toBeLessThan(1200)
+    // Tokens still cover the whole line, in order, without gaps
+    expect(tokens[0].map(t => t.content).join('')).toBe(line)
+    // Some captures were tokenized before the limit, and not all of them
+    const highlighted = tokens[0].filter(t => t.color?.toLowerCase() === '#ff0000').length
+    expect(highlighted).toBeGreaterThan(0)
+    expect(highlighted).toBeLessThan(ITEMS)
+  })
+
+  it('tokenizes every capture when the limit is not reached', async () => {
+    const short = unit.repeat(10)
+    const { tokens } = await tokenize(5000, short)
+    expect(tokens[0]).toHaveLength(20)
+  })
+
+  it('does not limit when `tokenizeTimeLimit` is 0', async () => {
+    const short = unit.repeat(30)
+    const { tokens, elapsed } = await tokenize(0, short)
+    expect(tokens[0]).toHaveLength(60)
+    expect(elapsed).toBeGreaterThanOrEqual(30 * SEARCH_COST_MS)
+  })
+
+  it('applies the limit to each line separately', async () => {
+    const { tokens, elapsed } = await tokenize(200, `${line}\nxy\nxy`)
+    expect(elapsed).toBeLessThan(1500)
+    // Later lines are tokenized again with a fresh limit
+    expect(tokens[1].map(t => t.content).join('')).toBe('xy')
+    expect(tokens[2].map(t => t.content).join('')).toBe('xy')
+  })
+})
