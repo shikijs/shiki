@@ -52,17 +52,22 @@ it('tracks languages and aliases added or removed after setup', async () => {
     langs: ['js'],
     themes: ['github-dark'],
   })
-  md.use(fromHighlighter(h, { theme: 'github-dark', fallbackLanguage: 'text' }))
+  md.use(fromHighlighter(h, { theme: 'github-dark', fallbackLanguage: 'js' }))
 
   const render = (lang: string) => md.render(`\`\`\`${lang}\nconst answer = 42\n\`\`\``)
-  const plain = render('ts')
-  expect(plain).toContain('<code class="language-text"><span class="line"><span>const answer = 42</span>')
-  expect(render('demo')).toBe(plain)
+  const fallback = render('js')
+  expect(fallback).toContain('class="language-js"')
+  expect(render('ts')).toBe(fallback)
+  expect(render('demo')).toBe(fallback)
+
+  h.setLangAlias('demo', 'ts')
+  expect(render('demo')).toBe(fallback)
 
   await h.loadLanguage('ts')
   const ts = render('ts')
   expect(ts).toContain('class="language-ts"')
   expect(ts).toContain('<span style="color:')
+  expect(render('demo')).toBe(ts.replace('language-ts', 'language-demo'))
 
   h.setLangAlias('demo', 'javascript')
   const demo = render('demo')
@@ -71,7 +76,7 @@ it('tracks languages and aliases added or removed after setup', async () => {
   expect(demo).toBe(render('javascript').replace('language-javascript', 'language-demo'))
 
   h.setLangAlias('demo', null)
-  expect(render('demo')).toBe(plain)
+  expect(render('demo')).toBe(fallback)
   expect(render('ts')).toBe(ts)
 })
 
