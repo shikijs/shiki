@@ -21,7 +21,6 @@ export function setupMarkdownIt(
     defaultLanguage = 'text',
     fallbackLanguage,
   } = options
-  const langs = highlighter.getLoadedLanguages()
 
   const getFenceToken = trackFenceToken(markdownit)
 
@@ -29,8 +28,10 @@ export function setupMarkdownIt(
     if (lang === '') {
       lang = defaultLanguage as string
     }
-    if (fallbackLanguage && !langs.includes(lang) && !isSpecialLang(lang)) {
-      lang = fallbackLanguage as string
+    if (fallbackLanguage) {
+      const resolvedLang = highlighter.resolveLangAlias(lang)
+      if (!isSpecialLang(resolvedLang) && !highlighter.getLoadedLanguages().includes(resolvedLang))
+        lang = fallbackLanguage as string
     }
     const meta = parseMetaString?.(attrs, code, lang) || {}
     const codeOptions: CodeToHastOptions = {
