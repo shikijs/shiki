@@ -76,6 +76,23 @@ const editor = monaco.editor.create(document.getElementById('container'), {
 // ...As you use the editor normally
 ```
 
+### JSON Highlighting with `monaco-editor`
+
+When using the full `monaco-editor` package (instead of `monaco-editor-core`), its built-in JSON language service registers its own tokens provider the first time a JSON model is opened, overwriting the one installed by `shikiToMonaco`. As a result, JSON keys and values can lose their Shiki colors.
+
+To prevent this conflict, disable the built-in JSON tokens provider before opening a JSON model. Spread the existing `modeConfiguration` because `setModeConfiguration` replaces the entire configuration object — passing `{ tokens: false }` alone disables other JSON features such as completions, hovers, formatting, and diagnostics:
+
+```ts
+monaco.json.jsonDefaults.setModeConfiguration({
+  ...monaco.json.jsonDefaults.modeConfiguration,
+  tokens: false,
+})
+```
+
+::: info
+In `monaco-editor` versions prior to `0.55`, use `monaco.languages.json.jsonDefaults` instead of `monaco.json.jsonDefaults`.
+:::
+
 ## modern-monaco
 
 <Badges name="modern-monaco" />
