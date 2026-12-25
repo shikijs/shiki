@@ -69,11 +69,19 @@ export async function codegen(options: ShikiCodegenOptions): Promise<ShikiCodege
   if (precompiled && options.engine !== 'javascript' && options.engine !== 'javascript-raw')
     throw new Error('Precompiled grammars are only available when using the JavaScript engine')
 
-  const langs = options.langs.map((lang) => {
+  const seen = new Set<string>()
+  const languageEntries = options.langs.flatMap((lang) => {
     const info = bundledLanguagesInfo.find(i => i.id === lang || i.aliases?.includes(lang))
     if (!info)
       throw new Error(`Language ${lang} not found`)
-    return info
+    if (seen.has(info.id))
+      return []
+    seen.add(info.id)
+    const names = [
+      info.id,
+      ...(info.aliases || []),
+    ]
+    return names.map(name => ({ name, id: info.id }))
   })
 
   const themes = options.themes.map((theme) => {
@@ -83,14 +91,8 @@ export async function codegen(options: ShikiCodegenOptions): Promise<ShikiCodege
     return info
   })
 
-  const langsCode = `{\n${langs.flatMap((lang) => {
-    const ids = [
-      lang.id,
-      ...(lang.aliases || []),
-    ]
-    return ids.map((id) => {
-      return `${JSON.stringify(id)}: () => import('@shikijs/${precompiled ? 'langs-precompiled' : 'langs'}/${lang.id}'),\n`
-    })
+  const langsCode = `{\n${languageEntries.map(({ name, id }) => {
+    return `${JSON.stringify(name)}: () => import('@shikijs/${precompiled ? 'langs-precompiled' : 'langs'}/${id}'),\n`
   }).join('')}}`
 
   const themesCode = `{\n${themes.map((theme) => {
@@ -112,10 +114,7 @@ export async function codegen(options: ShikiCodegenOptions): Promise<ShikiCodege
   if (typescript) {
     lines.push(
       '',
-      `type BundledLanguage = ${langs.flatMap(lang => [
-        lang.id,
-        ...(lang.aliases || []),
-      ]).map(lang => `'${lang}'`).join(' | ')}`,
+      `type BundledLanguage = ${languageEntries.map(({ name }) => `'${name}'`).join(' | ')}`,
       `type BundledTheme = ${themes.map(theme => `'${theme.id}'`).join(' | ')}`,
       `type Highlighter = HighlighterGeneric<BundledLanguage, BundledTheme>`,
       '',
