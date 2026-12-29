@@ -11,6 +11,7 @@ import {
   transformerNotationWordHighlight,
   transformerRemoveNotationEscape,
 } from '../src'
+import { parseComments } from '../src/shared/parse-comments'
 
 function extractText(node: ElementContent): string {
   if (node.type === 'text')
@@ -116,6 +117,34 @@ describe('notation transformers in plain text', () => {
 
     expect(noneThemeLines[0].classes).toEqual(['line', 'diff', 'remove'])
     expect(noneThemeLines[0].text).toBe('const a = 1')
+
+    const allNoneDualThemes = getHastLines(await codeToHast('const a = 1 // [!code --]', {
+      lang: 'js',
+      themes: {
+        light: 'none',
+        dark: 'none',
+      },
+      transformers: [
+        transformerNotationDiff(),
+      ],
+    }))
+
+    expect(allNoneDualThemes[0].classes).toEqual(['line', 'diff', 'remove'])
+    expect(allNoneDualThemes[0].text).toBe('const a = 1')
+
+    const mixedDualThemes = getHastLines(await codeToHast('<div>[!code ++]</div>', {
+      lang: 'html',
+      themes: {
+        light: 'none',
+        dark: 'github-dark',
+      },
+      transformers: [
+        transformerNotationDiff(),
+      ],
+    }))
+
+    expect(mixedDualThemes[0].classes).toEqual(['line'])
+    expect(mixedDualThemes[0].text).toBe('<div>[!code ++]</div>')
   })
 
   it('supports all line comment prefixes and trailing block comments', async () => {
@@ -372,6 +401,9 @@ describe('notation transformers in plain text', () => {
       'Use [!code --] to mark removed lines',
       'Use // [!code --] to mark removed lines',
       'foo /* use [!code --] */',
+      'foo -->',
+      '<!-- a --> foo -->',
+      '   ',
       'foo // not a notation',
       'https://example.com/path',
     ].join('\n')
@@ -383,8 +415,37 @@ describe('notation transformers in plain text', () => {
       ],
     }))
 
-    expect(lines.map(l => l.classes)).toEqual(Array.from({ length: 5 }, () => ['line']))
+    expect(lines.map(l => l.classes)).toEqual(Array.from({ length: 8 }, () => ['line']))
     expect(lines.map(l => l.text)).toEqual(code.split('\n'))
+  })
+
+  it('skips empty and non-text plain lines in parseComments', () => {
+    const lines: Element[] = [
+      {
+        type: 'element',
+        tagName: 'span',
+        properties: { class: 'line' },
+        children: [],
+      },
+      {
+        type: 'element',
+        tagName: 'span',
+        properties: { class: 'line' },
+        children: [
+          {
+            type: 'element',
+            tagName: 'span',
+            properties: {},
+            children: [
+              { type: 'text', value: 'foo' },
+              { type: 'text', value: ' // [!code --]' },
+            ],
+          },
+        ],
+      },
+    ]
+
+    expect(parseComments(lines, false, 'v3', { plain: true })).toEqual([])
   })
 
   it('highlights a line that contains a mid-line literal notation followed by a trailing notation', async () => {
