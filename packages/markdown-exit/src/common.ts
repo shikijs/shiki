@@ -5,6 +5,7 @@ import type {
   CodeOptionsThemes,
   LanguageInput,
   TransformerOptions,
+  TransformerOptionsAsync,
 } from 'shiki'
 
 export interface MarkdownExitLike {
@@ -50,5 +51,11 @@ export interface MarkdownExitShikiExtraOptions {
 export type MarkdownExitShikiSetupOptions
   = & CodeOptionsThemes<BuiltinTheme>
     & TransformerOptions
+    & CodeOptionsMeta
+    & MarkdownExitShikiExtraOptions
+
+export type MarkdownExitShikiSetupOptionsAsync
+  = & CodeOptionsThemes<BuiltinTheme>
+    & TransformerOptionsAsync
     & CodeOptionsMeta
     & MarkdownExitShikiExtraOptions

@@ -1,11 +1,12 @@
 import type {
   CodeToHastOptions,
+  CodeToHastOptionsAsync,
   ShikiPrimitive,
-  ShikiTransformerContextCommon,
   ThemedToken,
 } from '@shikijs/types'
 import type { ElementContent, Root, RootContent } from 'hast'
 
+import { ShikiError } from '@shikijs/types'
 import { toHtml } from 'hast-util-to-html'
 
 import { getTransformers } from './_get-transformers'
@@ -15,7 +16,7 @@ import {
   mergeWhitespaceTokens,
   splitWhitespaceTokens,
 } from './_internal'
-import { codeToHast } from './code-to-hast'
+import { codeToHast, codeToHastAsync, createTransformerContext, isThenable } from './code-to-hast'
 import { codeToTokens } from './code-to-tokens'
 
 export const hastToHtml = toHtml
@@ -253,7 +254,7 @@ function renderTokensToHtmlDirect(
   fg: string | undefined,
   themeName: string | undefined,
   rootStyle: string | false | undefined,
-  options: CodeToHastOptions,
+  options: CodeToHastOptions | CodeToHastOptionsAsync,
 ): string | null {
   const {
     structure = 'classic',
@@ -309,14 +310,11 @@ function renderTokensToHtmlDirect(
   return out
 }
 
-/**
- * Get highlighted code in HTML.
- */
-export function codeToHtml(
+function tryCodeToHtmlFastPath(
   primitive: ShikiPrimitive,
   code: string,
-  options: CodeToHastOptions,
-): string {
+  options: CodeToHastOptions | CodeToHastOptionsAsync,
+): string | null {
   // Fast path: when no custom transformers, decorations, or public meta attributes are used,
   // emit HTML directly from tokens without building a HAST tree or invoking hast-util-to-html.
   if (
@@ -349,26 +347,63 @@ export function codeToHtml(
       ? false
       : options.rootStyle ?? rootStyle
 
-    const direct = renderTokensToHtmlDirect(tokens, bg, fg, themeName, effectiveRootStyle, options)
-    if (direct !== null)
-      return direct
+    return renderTokensToHtmlDirect(tokens, bg, fg, themeName, effectiveRootStyle, options)
   }
 
-  const context: ShikiTransformerContextCommon = {
-    meta: {},
-    options,
-    codeToHast: (_code, _options) => codeToHast(primitive, _code, _options),
-    codeToTokens: (_code, _options) => codeToTokens(primitive, _code, _options),
-  }
+  return null
+}
 
+/**
+ * Get highlighted code in HTML.
+ */
+export function codeToHtml(
+  primitive: ShikiPrimitive,
+  code: string,
+  options: CodeToHastOptions,
+): string {
+  const direct = tryCodeToHtmlFastPath(primitive, code, options)
+  if (direct !== null)
+    return direct
+
+  const context = createTransformerContext(primitive, options)
   const hast = codeToHast(primitive, code, options, context)
   let result = tryFastHastToHtml(hast) ?? hastToHtml(hast)
 
   const transformers = getTransformers(options)
   for (let i = 0; i < transformers.length; i++) {
     const fn = transformers[i].postprocess
+    if (fn) {
+      const next = fn.call(context, result, options)
+      if (isThenable(next))
+        throw new ShikiError('Async transformer hook `postprocess` cannot be used in synchronous `codeToHtml`. Use `codeToHtmlAsync` instead.')
+      result = next || result
+    }
+  }
+
+  return result
+}
+
+/**
+ * Get highlighted code in HTML asynchronously, supporting async transformers.
+ */
+export async function codeToHtmlAsync(
+  primitive: ShikiPrimitive,
+  code: string,
+  options: CodeToHastOptionsAsync,
+): Promise<string> {
+  const direct = tryCodeToHtmlFastPath(primitive, code, options)
+  if (direct !== null)
+    return direct
+
+  const context = createTransformerContext(primitive, options)
+  const hast = await codeToHastAsync(primitive, code, options, context)
+  let result = tryFastHastToHtml(hast) ?? hastToHtml(hast)
+
+  const transformers = getTransformers(options)
+  for (let i = 0; i < transformers.length; i++) {
+    const fn = transformers[i].postprocess
     if (fn)
-      result = fn.call(context, result, options) || result
+      result = (await fn.call(context, result, options as CodeToHastOptions)) || result
   }
 
   return result

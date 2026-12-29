@@ -1,5 +1,6 @@
+import type { ShikiTransformer, ShikiTransformerAsync } from '../src'
 import { describe, expect, it } from 'vitest'
-import { codeToHtml, codeToTokensBase } from '../src'
+import { codeToHast, codeToHastAsync, codeToHtml, codeToHtmlAsync, codeToTokensBase, hastToHtml } from '../src'
 
 const RE_INVALID_LANG_ERROR = /Language `invalid` is not included in this bundle/
 
@@ -86,5 +87,58 @@ describe('should', () => {
     // The HTML contains the code in structured format, check for "console" which appears in the output
     expect(result).toContain('console')
     expect(result).toContain('shiki')
+  })
+
+  it('supports ShikiTransformerAsync in async shorthands', async () => {
+    const asyncTransformer: ShikiTransformerAsync = {
+      name: 'shorthand-async',
+      async preprocess(code) {
+        await Promise.resolve()
+        return code.replace('world', 'shiki')
+      },
+      async postprocess(html) {
+        await Promise.resolve()
+        return `${html}<!--async-post-->`
+      },
+    }
+
+    const syncTransformer: ShikiTransformer = {
+      name: 'shorthand-sync',
+      pre(node) {
+        this.addClassToHast(node, 'from-sync')
+      },
+    }
+
+    const html = await codeToHtml('const msg = "world"', {
+      lang: 'js',
+      theme: 'vitesse-light',
+      transformers: [asyncTransformer, syncTransformer],
+    })
+    expect(html).toContain('from-sync')
+    expect(html).toContain('shiki')
+    expect(html).not.toContain('world')
+    expect(html.endsWith('<!--async-post-->')).toBe(true)
+
+    const htmlViaAlias = await codeToHtmlAsync('const msg = "world"', {
+      lang: 'js',
+      theme: 'vitesse-light',
+      transformers: [asyncTransformer, syncTransformer],
+    })
+    expect(htmlViaAlias).toBe(html)
+
+    const hast = await codeToHast('const msg = "world"', {
+      lang: 'js',
+      theme: 'vitesse-light',
+      transformers: [asyncTransformer, syncTransformer],
+    })
+    expect(hastToHtml(hast)).toContain('from-sync')
+    expect(hastToHtml(hast)).toContain('shiki')
+
+    const hastViaAlias = await codeToHastAsync('const msg = "world"', {
+      lang: 'js',
+      theme: 'vitesse-light',
+      transformers: [asyncTransformer, syncTransformer],
+    })
+    expect(hastToHtml(hastViaAlias)).toBe(hastToHtml(hast))
   })
 })

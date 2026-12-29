@@ -1,14 +1,29 @@
-import type { CodeToHastOptions, ShikiTransformer } from 'shiki'
-import type { MarkdownExitLike, MarkdownExitShikiSetupOptions } from './common'
+import type { CodeToHastOptions, CodeToHastOptionsAsync, ShikiTransformer } from 'shiki'
+import type { MarkdownExitLike, MarkdownExitShikiSetupOptions, MarkdownExitShikiSetupOptionsAsync } from './common'
 import { codeToHtml as defaultCodeToHtml } from 'shiki'
 
-export type { MarkdownExitLike, MarkdownExitShikiExtraOptions, MarkdownExitShikiSetupOptions } from './common'
+export type {
+  MarkdownExitLike,
+  MarkdownExitShikiExtraOptions,
+  MarkdownExitShikiSetupOptions,
+  MarkdownExitShikiSetupOptionsAsync,
+} from './common'
 export * from './core'
 
 export function setupMarkdownExitAsync(
   md: MarkdownExitLike,
+  codeToHtml: (code: string, options: CodeToHastOptionsAsync<any, any>) => Promise<string>,
+  options: MarkdownExitShikiSetupOptionsAsync,
+): void
+export function setupMarkdownExitAsync(
+  md: MarkdownExitLike,
   codeToHtml: (code: string, options: CodeToHastOptions<any, any>) => Promise<string>,
   options: MarkdownExitShikiSetupOptions,
+): void
+export function setupMarkdownExitAsync(
+  md: MarkdownExitLike,
+  codeToHtml: (code: string, options: any) => Promise<string>,
+  options: MarkdownExitShikiSetupOptionsAsync,
 ): void {
   const {
     parseMetaString,
@@ -21,7 +36,7 @@ export function setupMarkdownExitAsync(
       lang = defaultLanguage as string
     }
     const meta = parseMetaString?.(attrs, code, lang) || {}
-    const codeOptions: CodeToHastOptions = {
+    const codeOptions: CodeToHastOptionsAsync = {
       ...options,
       lang,
       meta: {
@@ -65,15 +80,23 @@ export function setupMarkdownExitAsync(
  * markdown-exit natively supports async highlight functions and `renderAsync()`.
  */
 export function fromAsyncCodeToHtml(
+  codeToHtml: (code: string, options: CodeToHastOptionsAsync<any, any>) => Promise<string>,
+  options: MarkdownExitShikiSetupOptionsAsync,
+): (md: MarkdownExitLike) => void
+export function fromAsyncCodeToHtml(
   codeToHtml: (code: string, options: CodeToHastOptions<any, any>) => Promise<string>,
   options: MarkdownExitShikiSetupOptions,
+): (md: MarkdownExitLike) => void
+export function fromAsyncCodeToHtml(
+  codeToHtml: (code: string, options: any) => Promise<string>,
+  options: MarkdownExitShikiSetupOptionsAsync,
 ) {
   return function (md: MarkdownExitLike) {
     setupMarkdownExitAsync(md, codeToHtml, options)
   }
 }
 
-export default function markdownExitShiki(options: MarkdownExitShikiSetupOptions) {
+export default function markdownExitShiki(options: MarkdownExitShikiSetupOptionsAsync) {
   return function (md: MarkdownExitLike) {
     setupMarkdownExitAsync(md, defaultCodeToHtml, options)
   }

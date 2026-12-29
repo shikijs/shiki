@@ -6,6 +6,7 @@ import type {
   LanguageInput,
   ShikiTransformer,
   TransformerOptions,
+  TransformerOptionsAsync,
 } from 'shiki'
 
 export interface MarkdownItShikiExtraOptions {
@@ -45,6 +46,12 @@ export interface MarkdownItShikiExtraOptions {
 export type MarkdownItShikiSetupOptions
   = & CodeOptionsThemes<BuiltinTheme>
     & TransformerOptions
+    & CodeOptionsMeta
+    & MarkdownItShikiExtraOptions
+
+export type MarkdownItShikiSetupOptionsAsync
+  = & CodeOptionsThemes<BuiltinTheme>
+    & TransformerOptionsAsync
     & CodeOptionsMeta
     & MarkdownItShikiExtraOptions
 

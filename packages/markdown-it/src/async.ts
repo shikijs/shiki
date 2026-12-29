@@ -1,14 +1,28 @@
 import type { MarkdownItAsync } from 'markdown-it-async'
-import type { CodeToHastOptions, ShikiTransformer } from 'shiki'
-import type { MarkdownItShikiSetupOptions } from './core'
+import type { CodeToHastOptions, CodeToHastOptionsAsync, ShikiTransformer } from 'shiki'
+import type { MarkdownItShikiSetupOptions, MarkdownItShikiSetupOptionsAsync } from './common'
 import { blockClassTransformer, trackFenceToken } from './common'
 
-export type { MarkdownItShikiExtraOptions, MarkdownItShikiSetupOptions } from './common'
+export type {
+  MarkdownItShikiExtraOptions,
+  MarkdownItShikiSetupOptions,
+  MarkdownItShikiSetupOptionsAsync,
+} from './common'
 
+export function setupMarkdownWithCodeToHtml(
+  markdownit: MarkdownItAsync,
+  codeToHtml: (code: string, options: CodeToHastOptionsAsync<any, any>) => Promise<string>,
+  options: MarkdownItShikiSetupOptionsAsync,
+): void
 export function setupMarkdownWithCodeToHtml(
   markdownit: MarkdownItAsync,
   codeToHtml: (code: string, options: CodeToHastOptions<any, any>) => Promise<string>,
   options: MarkdownItShikiSetupOptions,
+): void
+export function setupMarkdownWithCodeToHtml(
+  markdownit: MarkdownItAsync,
+  codeToHtml: (code: string, options: any) => Promise<string>,
+  options: MarkdownItShikiSetupOptionsAsync,
 ): void {
   const {
     parseMetaString,
@@ -23,7 +37,7 @@ export function setupMarkdownWithCodeToHtml(
       lang = defaultLanguage as string
     }
     const meta = parseMetaString?.(attrs, code, lang) || {}
-    const codeOptions: CodeToHastOptions = {
+    const codeOptions: CodeToHastOptionsAsync = {
       ...options,
       lang,
       meta: {
@@ -61,8 +75,16 @@ export function setupMarkdownWithCodeToHtml(
  * This plugin requires to be installed against a markdown-it-async instance.
  */
 export function fromAsyncCodeToHtml(
+  codeToHtml: (code: string, options: CodeToHastOptionsAsync<any, any>) => Promise<string>,
+  options: MarkdownItShikiSetupOptionsAsync,
+): (markdownit: MarkdownItAsync) => Promise<void>
+export function fromAsyncCodeToHtml(
   codeToHtml: (code: string, options: CodeToHastOptions<any, any>) => Promise<string>,
   options: MarkdownItShikiSetupOptions,
+): (markdownit: MarkdownItAsync) => Promise<void>
+export function fromAsyncCodeToHtml(
+  codeToHtml: (code: string, options: any) => Promise<string>,
+  options: MarkdownItShikiSetupOptionsAsync,
 ) {
   return async function (markdownit: MarkdownItAsync) {
     return setupMarkdownWithCodeToHtml(markdownit, codeToHtml, options)

@@ -1,4 +1,4 @@
-import type { ShikiTransformer, TransformerOptions } from '@shikijs/types'
+import type { ShikiTransformer, ShikiTransformerAsync } from '@shikijs/types'
 import { transformerDecorations } from '../transformer-decorations'
 
 const builtInTransformers: ShikiTransformer[] = [
@@ -6,7 +6,9 @@ const builtInTransformers: ShikiTransformer[] = [
   transformerDecorations(),
 ]
 
-export function getTransformers(options: TransformerOptions): ShikiTransformer[] {
+export function getTransformers<T extends ShikiTransformer | ShikiTransformerAsync = ShikiTransformer>(
+  options: { transformers?: T[] | undefined },
+): (ShikiTransformer | T)[] {
   const userTransformers = options.transformers
   if (!userTransformers || userTransformers.length === 0)
     return builtInTransformers
@@ -19,14 +21,14 @@ export function getTransformers(options: TransformerOptions): ShikiTransformer[]
   ]
 }
 
-function sortTransformersByEnforcement(transformers: ShikiTransformer[]): {
-  pre: ShikiTransformer[]
-  post: ShikiTransformer[]
-  normal: ShikiTransformer[]
+function sortTransformersByEnforcement<T extends ShikiTransformer | ShikiTransformerAsync>(transformers: T[]): {
+  pre: T[]
+  post: T[]
+  normal: T[]
 } {
-  const pre: ShikiTransformer[] = []
-  const post: ShikiTransformer[] = []
-  const normal: ShikiTransformer[] = []
+  const pre: T[] = []
+  const post: T[] = []
+  const normal: T[] = []
 
   for (const transformer of transformers) {
     switch (transformer.enforce) {

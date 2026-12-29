@@ -1,7 +1,7 @@
 import type { Root } from 'hast'
 import type { RegexEngine } from './engines'
 import type { LanguageInput, LanguageRegistration, ResolveBundleKey, SpecialLanguage } from './langs'
-import type { CodeToHastOptions } from './options'
+import type { CodeToHastOptions, CodeToHastOptionsAsync } from './options'
 import type { Grammar } from './textmate'
 import type { SpecialTheme, ThemeInput, ThemeRegistrationAny, ThemeRegistrationResolved } from './themes'
 import type {
@@ -103,6 +103,13 @@ export interface HighlighterGeneric<BundledLangKeys extends string, BundledTheme
     options: CodeToHastOptions<ResolveBundleKey<BundledLangKeys>, ResolveBundleKey<BundledThemeKeys>>,
   ) => string
   /**
+   * Get highlighted code in HTML string asynchronously, supporting async transformers.
+   */
+  codeToHtmlAsync: (
+    code: string,
+    options: CodeToHastOptionsAsync<ResolveBundleKey<BundledLangKeys>, ResolveBundleKey<BundledThemeKeys>>,
+  ) => Promise<string>
+  /**
    * Get highlighted code in HAST.
    * @see https://github.com/syntax-tree/hast
    */
@@ -110,6 +117,13 @@ export interface HighlighterGeneric<BundledLangKeys extends string, BundledTheme
     code: string,
     options: CodeToHastOptions<ResolveBundleKey<BundledLangKeys>, ResolveBundleKey<BundledThemeKeys>>,
   ) => Root
+  /**
+   * Get highlighted code in HAST asynchronously, supporting async transformers.
+   */
+  codeToHastAsync: (
+    code: string,
+    options: CodeToHastOptionsAsync<ResolveBundleKey<BundledLangKeys>, ResolveBundleKey<BundledThemeKeys>>,
+  ) => Promise<Root>
   /**
    * Get highlighted code in tokens. Uses `codeToTokensWithThemes` or `codeToTokensBase` based on the options.
    */

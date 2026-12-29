@@ -1,4 +1,11 @@
-import type { CodeToHastOptions, ShikiTransformerContext, ShikiTransformerContextCommon, ShikiTransformerContextMeta } from '@shikijs/types'
+import type {
+  Awaitable,
+  CodeToHastOptions,
+  ShikiTransformerAsync,
+  ShikiTransformerContext,
+  ShikiTransformerContextCommon,
+  ShikiTransformerContextMeta,
+} from '@shikijs/types'
 import type { Element, ElementContent, Text } from 'hast'
 import type {
   NodeCompletion,
@@ -7,6 +14,7 @@ import type {
   NodeHover,
   NodeQuery,
   NodeTag,
+  TwoslashAsyncInstance,
   TwoslashExecuteOptions,
   TwoslashGenericFunction,
   TwoslashOptions,
@@ -20,6 +28,22 @@ export type TwoslashShikiReturn
   }
 
 export type TwoslashShikiFunction = (code: string, lang?: string, options?: TwoslashExecuteOptions) => TwoslashShikiReturn
+
+export type TwoslashShikiFunctionAsync = ((code: string, lang?: string, options?: TwoslashExecuteOptions) => Awaitable<TwoslashShikiReturn>) & {
+  close?: () => Promise<void>
+}
+
+export type ShikiTransformerTwoslashAsync = ShikiTransformerAsync & {
+  /**
+   * Close the internally owned async twoslash instance (e.g. TypeScript 7 language server).
+   * If a custom `twoslasher` was passed via options, the caller retains ownership and this is a no-op.
+   */
+  close: () => Promise<void>
+  /**
+   * Async dispose hook delegating to `close()`.
+   */
+  [Symbol.asyncDispose]: () => Promise<void>
+}
 
 declare module '@shikijs/core' {
   interface ShikiTransformerContextMeta {
@@ -127,6 +151,14 @@ export interface TransformerTwoslashOptions {
    * ```
    */
   typesCache?: TwoslashTypesCache
+}
+
+export interface TransformerTwoslashOptionsAsync extends Omit<TransformerTwoslashOptions, 'twoslasher'> {
+  /**
+   * Custom instance of twoslasher function (sync or async).
+   * When provided, the caller retains lifecycle ownership and calling `.close()` on the transformer will not close it.
+   */
+  twoslasher?: TwoslashShikiFunctionAsync | TwoslashAsyncInstance | TwoslashGenericFunction
 }
 
 export interface TwoslashRenderer {

@@ -1,5 +1,6 @@
 .:
   createTransformerFactory: function
+  createTransformerFactoryAsync: function
   defaultCompletionIcons: object
   defaultCustomTagIcons: object
   defaultHoverInfoProcessor: function
@@ -8,8 +9,10 @@
   rendererRich: function
   ShikiTwoslashError: function
   transformerTwoslash: function
+  transformerTwoslashAsync: function
 ./core:
   createTransformerFactory: function
+  createTransformerFactoryAsync: function
   defaultCompletionIcons: object
   defaultCustomTagIcons: object
   defaultHoverInfoProcessor: function

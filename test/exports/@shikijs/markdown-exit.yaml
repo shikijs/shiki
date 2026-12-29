@@ -2,8 +2,10 @@
   default: function
   fromAsyncCodeToHtml: function
   fromHighlighter: function
+  fromHighlighterAsync: function
   setupMarkdownExit: function
   setupMarkdownExitAsync: function
 ./core:
   fromHighlighter: function
+  fromHighlighterAsync: function
   setupMarkdownExit: function

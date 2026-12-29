@@ -1,8 +1,8 @@
 import type { HighlighterCore, HighlighterCoreOptions } from '@shikijs/types'
 
 import { codeToTokensWithThemes, createShikiPrimitive, createShikiPrimitiveAsync } from '@shikijs/primitive'
-import { codeToHast } from '../highlight/code-to-hast'
-import { codeToHtml } from '../highlight/code-to-html'
+import { codeToHast, codeToHastAsync } from '../highlight/code-to-hast'
+import { codeToHtml, codeToHtmlAsync } from '../highlight/code-to-html'
 import { codeToTokens } from '../highlight/code-to-tokens'
 import { codeToTokensBase, getLastGrammarState } from '../highlight/code-to-tokens-base'
 
@@ -21,7 +21,9 @@ export async function createHighlighterCore(options: HighlighterCoreOptions<fals
     codeToTokensWithThemes: (code, options) => codeToTokensWithThemes(primitive, code, options),
     codeToTokens: (code, options) => codeToTokens(primitive, code, options),
     codeToHast: (code, options) => codeToHast(primitive, code, options),
+    codeToHastAsync: (code, options) => codeToHastAsync(primitive, code, options),
     codeToHtml: (code, options) => codeToHtml(primitive, code, options),
+    codeToHtmlAsync: (code, options) => codeToHtmlAsync(primitive, code, options),
     getBundledLanguages: () => ({}),
     getBundledThemes: () => ({}),
     ...primitive,
@@ -46,7 +48,9 @@ export function createHighlighterCoreSync(options: HighlighterCoreOptions<true>)
     codeToTokensWithThemes: (code, options) => codeToTokensWithThemes(internal, code, options),
     codeToTokens: (code, options) => codeToTokens(internal, code, options),
     codeToHast: (code, options) => codeToHast(internal, code, options),
+    codeToHastAsync: (code, options) => codeToHastAsync(internal, code, options),
     codeToHtml: (code, options) => codeToHtml(internal, code, options),
+    codeToHtmlAsync: (code, options) => codeToHtmlAsync(internal, code, options),
     getBundledLanguages: () => ({}),
     getBundledThemes: () => ({}),
     ...internal,

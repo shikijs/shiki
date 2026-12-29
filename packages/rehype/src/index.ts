@@ -6,7 +6,7 @@ import type { BuiltinLanguage, BuiltinTheme } from 'shiki'
 import type { Plugin } from 'unified'
 import type { RehypeShikiCoreOptions } from './types'
 import { bundledLanguages, getSingletonHighlighter } from 'shiki'
-import rehypeShikiFromHighlighter from './core'
+import { createRehypeShikiTransformer } from './transformer'
 
 export type RehypeShikiOptions = RehypeShikiCoreOptions
   & {
@@ -41,7 +41,7 @@ const rehypeShiki: Plugin<[RehypeShikiOptions], Root> = function (
         langs,
         langAlias,
       })
-        .then(highlighter => rehypeShikiFromHighlighter.call(this, highlighter, options))
+        .then(highlighter => createRehypeShikiTransformer(highlighter, options, true))
     }
     const handler = await getHandler
     return handler!(tree) as Root
