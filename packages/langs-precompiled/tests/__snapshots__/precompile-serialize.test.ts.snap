@@ -97,7 +97,7 @@ exports[`precompile 1`] = `
       patterns: [
         {
           begin: /^( +)(?! )/dgv,
-          end: /^(?!\\1|\\p{space}*(?=\\n?$))()/dgv,
+          end: "^(?!\\\\1|\\\\s*$)",
           name: "string.unquoted.block.yaml",
         },
       ],

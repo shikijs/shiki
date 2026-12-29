@@ -4,9 +4,11 @@ import { JavaScriptScanner } from './scanner'
 import { createJavaScriptEngineString } from './string'
 
 /**
- * Raw JavaScript regex engine that only supports precompiled grammars.
+ * Raw JavaScript regex engine that only supports fully precompiled grammars.
  *
  * This further simplifies the engine by excluding the regex compilation step.
+ * For partially precompiled grammars that retain dynamic patterns (such as
+ * `end`/`while` backreferences), use `createJavaScriptRegexEngine()` instead.
  *
  * Zero dependencies.
  */
@@ -14,7 +16,7 @@ export function createJavaScriptRawEngine(): RegexEngine {
   const options: JavaScriptRegexScannerOptions = {
     cache: new Map(),
     regexConstructor: () => {
-      throw new Error('JavaScriptRawEngine: only support precompiled grammar')
+      throw new Error('JavaScriptRawEngine: only supports fully precompiled patterns. Use `createJavaScriptRegexEngine()` for grammars with dynamic runtime patterns (such as `end`/`while` backreferences).')
     },
   }
 

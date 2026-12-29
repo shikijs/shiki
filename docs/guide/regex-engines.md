@@ -90,18 +90,18 @@ const jsEngine = createJavaScriptRegexEngine({
 Instead of compiling regular expressions on-the-fly, we also provide pre-compiled languages for the JavaScript engine to further reduce startup time.
 
 ::: warning
-Pre-compiled languages are not yet supported, due to a [known issue](https://github.com/shikijs/shiki/issues/918) that affects many languages. Please use with caution.
+While dynamic `end`/`while` backreference patterns are now compiled at runtime, pre-compiled languages still have a [known issue](https://github.com/shikijs/shiki/issues/918) with some grammars that rely on `\A`/`\G` anchors (such as HTML `<style>` blocks or shellscript heredocs), which may highlight differently from `@shikijs/langs`.
 :::
 
 ::: info
 Pre-compiled languages require support for RegExp UnicodeSets (the `v` flag), which requires ES2024 or Node.js 20+, and may not work in older environments. [Can I use](https://caniuse.com/mdn-javascript_builtins_regexp_unicodesets).
 :::
 
-You can install them with `@shikijs/langs-precompiled`, and change your `@shikijs/langs` imports to `@shikijs/langs-precompiled`:
+Some grammars contain `end` or `while` patterns with numbered backreferences (e.g. `\1`) that TextMate resolves dynamically from the `begin` match while highlighting. Those patterns are left as raw source strings in `@shikijs/langs-precompiled` (partial precompilation) and transpiled on demand by `createJavaScriptRegexEngine`, while all other patterns remain pre-compiled:
 
 ```ts
 import { createHighlighterCore } from 'shiki/core'
-import { createJavaScriptRawEngine } from 'shiki/engine/javascript'
+import { createJavaScriptRegexEngine } from 'shiki/engine/javascript'
 
 const highlighter = await createHighlighterCore({
   langs: [
@@ -114,11 +114,10 @@ const highlighter = await createHighlighterCore({
   themes: [
     import('@shikijs/themes/nord'),
   ],
-  engine: createJavaScriptRegexEngine(), // [!code --]
-  engine: createJavaScriptRawEngine(), // [!code ++]
+  engine: createJavaScriptRegexEngine(),
 })
 ```
 
-If you are not using custom grammars that require transpilation, you can use `createJavaScriptRawEngine` to skip the transpilation step, further reducing bundle size.
+If all of your grammars are fully pre-compiled (no dynamic `end`/`while` backreferences or custom uncompiled patterns), you can use `createJavaScriptRawEngine` from `@shikijs/engine-javascript/raw` to avoid bundling `oniguruma-to-es`, further reducing bundle size. If a dynamic pattern is encountered at runtime, `createJavaScriptRawEngine` throws an error instructing you to switch to `createJavaScriptRegexEngine`.
 
-If you are using [`shiki-codegen`](/packages/codegen), you can generate pre-compiled languages with the `--precompiled` and `--engine=javascript-raw` flags.
+If you are using [`shiki-codegen`](/packages/codegen), you can generate pre-compiled languages with the `--precompiled` and `--engine=javascript` (or `--engine=javascript-raw` for fully pre-compiled grammars) flags.

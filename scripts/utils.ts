@@ -1,4 +1,19 @@
-export function traverseGrammarPatterns(a: any, callback: (pattern: string) => any | void): void {
+const PATTERN_KEYS = [
+  'foldingStartMarker',
+  'foldingStopMarker',
+  'firstLineMatch',
+  'match',
+  'begin',
+  'end',
+  'while',
+] as const
+
+export type GrammarPatternType = (typeof PATTERN_KEYS)[number]
+
+export function traverseGrammarPatterns(
+  a: any,
+  callback: (pattern: string, type: GrammarPatternType) => any | void,
+): void {
   if (Array.isArray(a)) {
     a.forEach((j: any) => {
       traverseGrammarPatterns(j, callback)
@@ -8,40 +23,12 @@ export function traverseGrammarPatterns(a: any, callback: (pattern: string) => a
   if (!a || typeof a !== 'object')
     return
 
-  if (a.foldingStartMarker) {
-    const pattern = callback(a.foldingStartMarker)
-    if (pattern != null)
-      a.foldingStartMarker = pattern
-  }
-  if (a.foldingStopMarker) {
-    const pattern = callback(a.foldingStopMarker)
-    if (pattern != null)
-      a.foldingStopMarker = pattern
-  }
-  if (a.firstLineMatch) {
-    const pattern = callback(a.firstLineMatch)
-    if (pattern != null)
-      a.firstLineMatch = pattern
-  }
-  if (a.match) {
-    const pattern = callback(a.match)
-    if (pattern != null)
-      a.match = pattern
-  }
-  if (a.begin) {
-    const pattern = callback(a.begin)
-    if (pattern != null)
-      a.begin = pattern
-  }
-  if (a.end) {
-    const pattern = callback(a.end)
-    if (pattern != null)
-      a.end = pattern
-  }
-  if (a.while) {
-    const pattern = callback(a.while)
-    if (pattern != null)
-      a.while = pattern
+  for (const key of PATTERN_KEYS) {
+    if (a[key]) {
+      const pattern = callback(a[key], key)
+      if (pattern != null)
+        a[key] = pattern
+    }
   }
   if (a.patterns) {
     traverseGrammarPatterns(a.patterns, callback)
