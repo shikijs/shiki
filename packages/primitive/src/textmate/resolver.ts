@@ -1,4 +1,4 @@
-import type { LanguageRegistration, RegexEngine } from '@shikijs/types'
+import type { LanguageRegistration, PatternScanner, RegexEngine } from '@shikijs/types'
 import type { IOnigLib, RegistryOptions } from '@shikijs/vscode-textmate'
 
 export class Resolver implements RegistryOptions {
@@ -8,41 +8,66 @@ export class Resolver implements RegistryOptions {
 
   private readonly _onigLib: IOnigLib
 
-  /**
-   * Time limit (ms) of the line being tokenized, or `0` when there is no limit.
-   *
-   * TextMate only checks `timeLimit` between the searches of a line's top-level loop and
-   * retokenizes captures without any limit, so the registry shares the line's limit here.
-   */
-  public timeLimit = 0
-
-  /**
-   * `Date.now()` after which scanners report no match, or `0` until the first search of the line.
-   * Started by that search (as TextMate starts its own clock), so grammar setup doesn't count.
-   */
-  public deadline = 0
+  // Time limit (ms) of the line being tokenized, or `0` when there is no limit.
+  private _timeLimit = 0
+  // `Date.now()` after which scanners report no match, or `0` until the first search of the line.
+  private _deadline = 0
+  private _timedOut = false
 
   constructor(engine: RegexEngine, langs: LanguageRegistration[]) {
     this._onigLib = {
       createOnigScanner: (patterns) => {
         const scanner = engine.createScanner(patterns)
-        const find = scanner.findNextMatchSync
         // A search that is already running can't be interrupted, but no new one starts past the deadline
-        scanner.findNextMatchSync = (string, startPosition, options) => {
-          if (this.timeLimit > 0) {
-            const now = Date.now()
-            if (this.deadline === 0)
-              this.deadline = now + this.timeLimit
-            else if (now > this.deadline)
-              return null
-          }
-          return find.call(scanner, string, startPosition, options)
+        const wrapped: PatternScanner = {
+          findNextMatchSync: (string, startPosition, options) => {
+            if (this._timeLimit > 0) {
+              const now = Date.now()
+              if (this._deadline === 0) {
+                this._deadline = now + this._timeLimit
+              }
+              else if (now > this._deadline) {
+                this._timedOut = true
+                return null
+              }
+            }
+            return scanner.findNextMatchSync(string, startPosition, options)
+          },
         }
-        return scanner
+        if (typeof scanner.dispose === 'function')
+          wrapped.dispose = () => scanner.dispose!()
+        return wrapped
       },
       createOnigString: s => engine.createString(s),
     }
     langs.forEach(i => this.addLanguage(i))
+  }
+
+  /**
+   * Run a line tokenization with a scanner-level deadline so capture retokenization
+   * (which TextMate runs without a time limit) also stops at `timeLimit`.
+   * @internal
+   */
+  public _runWithTimeLimit<T extends { stoppedEarly: boolean }>(timeLimit: number | undefined, fn: () => T): T {
+    if (!timeLimit || timeLimit <= 0)
+      return fn()
+    const previousLimit = this._timeLimit
+    const previousDeadline = this._deadline
+    const previousTimedOut = this._timedOut
+    this._timeLimit = timeLimit
+    this._deadline = 0
+    this._timedOut = false
+    try {
+      const result = fn()
+      if (this._timedOut)
+        result.stoppedEarly = true
+      return result
+    }
+    finally {
+      this._timeLimit = previousLimit
+      this._deadline = previousDeadline
+      this._timedOut = previousTimedOut
+    }
   }
 
   public get onigLib(): IOnigLib {

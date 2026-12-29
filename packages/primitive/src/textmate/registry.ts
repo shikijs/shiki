@@ -95,25 +95,13 @@ export class Registry extends TextMateRegistry {
     return this._resolvedGrammars.get(name)
   }
 
-  // Share the line's time limit with the scanners (see `Resolver#deadline`), so the retokenization
-  // of captures, which TextMate runs without a limit, stops at the limit too
+  // Share the line's time limit with the scanners, so capture retokenization
+  // (which TextMate runs without a limit) stops at the limit too
   private applyTimeLimit(grammar: Grammar): void {
     const resolver = this._resolver
-    const wrap = <T extends (lineText: string, prevState: any, timeLimit?: number) => any>(tokenize: T): T =>
+    const wrap = <T extends (lineText: string, prevState: any, timeLimit?: number) => { stoppedEarly: boolean }>(tokenize: T): T =>
       function (this: Grammar, lineText, prevState, timeLimit) {
-        if (!timeLimit || timeLimit <= 0)
-          return tokenize.call(this, lineText, prevState, timeLimit)
-        const previousLimit = resolver.timeLimit
-        const previousDeadline = resolver.deadline
-        resolver.timeLimit = timeLimit
-        resolver.deadline = 0
-        try {
-          return tokenize.call(this, lineText, prevState, timeLimit)
-        }
-        finally {
-          resolver.timeLimit = previousLimit
-          resolver.deadline = previousDeadline
-        }
+        return resolver._runWithTimeLimit(timeLimit, () => tokenize.call(this, lineText, prevState, timeLimit))
       } as T
     grammar.tokenizeLine = wrap(grammar.tokenizeLine)
     grammar.tokenizeLine2 = wrap(grammar.tokenizeLine2)
