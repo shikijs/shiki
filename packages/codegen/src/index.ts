@@ -158,7 +158,7 @@ export async function codegen(options: ShikiCodegenOptions): Promise<ShikiCodege
   exports.push('createHighlighter')
 
   if (shorthands) {
-    imports['@shikijs/core'].push('createSingletonShorthands')
+    imports['@shikijs/core'].push('createSingletonShorthands', 'guessEmbeddedLanguages')
     const shorthandFunctions = [
       'codeToHtml',
       'codeToHast',
@@ -170,7 +170,7 @@ export async function codegen(options: ShikiCodegenOptions): Promise<ShikiCodege
     ]
     lines.push(
       '',
-      `const { ${shorthandFunctions.join(', ')} } = /* @__PURE__ */ createSingletonShorthands${ts('<BundledLanguage,BundledTheme>')}(createHighlighter)`,
+      `const { ${shorthandFunctions.join(', ')} } = /* @__PURE__ */ createSingletonShorthands${ts('<BundledLanguage,BundledTheme>')}(createHighlighter, { guessEmbeddedLanguages })`,
     )
     exports.push(
       ...shorthandFunctions,
