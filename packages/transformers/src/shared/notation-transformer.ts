@@ -1,7 +1,7 @@
 import type { ShikiTransformer, ShikiTransformerContext } from '@shikijs/core'
 import type { Element, Text } from 'hast'
 import type { ParsedComments } from './parse-comments'
-import { parseComments, v1ClearEndCommentPrefix, v3ClearEndCommentPrefix } from './parse-comments'
+import { parseComments, removeJsxComment, v1ClearEndCommentPrefix, v3ClearEndCommentPrefix } from './parse-comments'
 
 const RE_NOTATION = /#?\s*\[!code\b(?:\\.|[^\]])*\]/gi
 
@@ -104,7 +104,7 @@ export function createCommentNotationTransformer(
           linesToRemove.push(comment.line)
         }
         else if (isEmpty && comment.isJsxStyle) {
-          comment.line.children.splice(comment.line.children.indexOf(comment.token) - 1, 3)
+          removeJsxComment(comment.line, comment.token)
         }
         else if (isEmpty) {
           // Handle multi-token comments
