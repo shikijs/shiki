@@ -46,6 +46,40 @@ it('run for fallback language', { timeout: 10_000 }, async () => {
   await expect(result).toMatchFileSnapshot('./fixtures/b.out.html')
 })
 
+it('tracks languages and aliases added or removed after setup', async () => {
+  const md = MarkdownIt()
+  using h = await createHighlighter({
+    langs: ['js'],
+    themes: ['github-dark'],
+  })
+  md.use(fromHighlighter(h, { theme: 'github-dark', fallbackLanguage: 'js' }))
+
+  const render = (lang: string) => md.render(`\`\`\`${lang}\nconst answer = 42\n\`\`\``)
+  const fallback = render('js')
+  expect(fallback).toContain('class="language-js"')
+  expect(render('ts')).toBe(fallback)
+  expect(render('demo')).toBe(fallback)
+
+  h.setLangAlias('demo', 'ts')
+  expect(render('demo')).toBe(fallback)
+
+  await h.loadLanguage('ts')
+  const ts = render('ts')
+  expect(ts).toContain('class="language-ts"')
+  expect(ts).toContain('<span style="color:')
+  expect(render('demo')).toBe(ts.replace('language-ts', 'language-demo'))
+
+  h.setLangAlias('demo', 'javascript')
+  const demo = render('demo')
+  expect(demo).toContain('class="language-demo"')
+  expect(demo).toContain('<span style="color:')
+  expect(demo).toBe(render('javascript').replace('language-javascript', 'language-demo'))
+
+  h.setLangAlias('demo', null)
+  expect(render('demo')).toBe(fallback)
+  expect(render('ts')).toBe(ts)
+})
+
 it('does not apply fallback language to special languages', { timeout: 10_000 }, async () => {
   const md = MarkdownIt()
   using shiki = await createHighlighter({
