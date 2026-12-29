@@ -107,6 +107,7 @@ export async function run(
     if (!stdin.isTTY) {
       const content = await new Promise<string>((resolve, reject) => {
         let data = ''
+        stdin.setEncoding('utf8')
         stdin.on('data', chunk => data += chunk)
         stdin.on('end', () => resolve(data))
         stdin.on('error', reject)

@@ -1,3 +1,4 @@
+import { Buffer } from 'node:buffer'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { Readable } from 'node:stream'
@@ -363,6 +364,31 @@ describe('run', () => {
     expect(explicit.length).toBe(1)
     expect(explicit[0]).toContain('FOO')
     expect(explicit[0]).not.toBe(fallback[0])
+  })
+
+  it.each(['html', 'ansi'])('preserves UTF-8 characters across stdin chunks in %s output', async (format) => {
+    const argv = [
+      'node',
+      'shiki',
+      '--lang',
+      'text',
+      '--format',
+      format,
+    ]
+    const b = Buffer.from('中🙂文')
+    const whole: string[] = []
+    const split: string[] = []
+
+    await run(argv, msg => whole.push(msg), Readable.from([b]))
+    await run(argv, msg => split.push(msg), Readable.from([
+      b.subarray(0, 1),
+      b.subarray(1, 5),
+      b.subarray(5),
+    ]))
+
+    expect(split).toEqual(whole)
+    expect(split).toHaveLength(1)
+    expect(split[0]).not.toContain('\uFFFD')
   })
 
   it('stdin without --lang uses text', async () => {
