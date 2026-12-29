@@ -1,5 +1,7 @@
+import type { CodeToHastOptions } from '@shikijs/types'
 import type { Element, ElementContent } from 'hast'
 import type { MatchAlgorithm } from './notation-transformer'
+import { isNoneTheme, isSpecialLang } from '@shikijs/core'
 
 const RE_SPLIT_COMMENT = /(\s+\/\/)/
 const RE_V1_END_COMMENT_PREFIX = /(?:\/\/|["'#]|;{1,2}|%{1,2}|--)(\s*)$/
@@ -7,6 +9,8 @@ const RE_V3_END_COMMENT_PREFIX = /(?:\/\/|#|;{1,2}|%{1,2}|--)(\s*)$/
 const RE_LINE_COMMENT_PREFIX = /^(?:\/\/|["'#]|;{1,2}|%{1,2}|--)$/
 const RE_MULTI_TOKEN_REGION = /^#(?:end)?region(?:\s|$)/i
 const RE_MULTI_TOKEN_HASH_REGION = /^(?:end)?region(?:\s|$)/i
+const RE_PLAIN_NOTATION = /\[!code\b(?:\\.|[^\]])*\]/gi
+const RE_PLAIN_COMMENT_PREFIX = /(\/\/|#|;{1,2}|%{1,2}|--)\s*$/
 
 export type ParsedComments = {
   line: Element
@@ -32,16 +36,46 @@ const matchers: [re: RegExp, endOfLine: boolean][] = [
   [/^(\*)(.+)$/, true],
 ]
 
+export interface ParseCommentsOptions {
+  /**
+   * Parse notations from untokenized plain text lines (such as `txt`, `text`,
+   * `plaintext`, `plain`, `ansi`, or `theme: 'none'`), where comment tokens are
+   * not separated by a TextMate grammar.
+   */
+  plain?: boolean
+}
+
+/**
+ * Check whether the highlighting options bypass TextMate comment tokenization.
+ */
+export function isPlainTextOptions(options: CodeToHastOptions): boolean {
+  if (isSpecialLang(options.lang))
+    return true
+  if ('theme' in options && isNoneTheme(options.theme))
+    return true
+  if ('themes' in options && options.themes) {
+    const themes = Object.values(options.themes).filter(Boolean)
+    if (themes.length > 0 && themes.every(theme => isNoneTheme(theme)))
+      return true
+  }
+  return false
+}
+
 /**
  * @param lines line tokens
  * @param jsx enable JSX parsing
  * @param matchAlgorithm matching algorithm
+ * @param options extra parsing options
  */
 export function parseComments(
   lines: Element[],
   jsx: boolean,
   matchAlgorithm: MatchAlgorithm,
+  options: ParseCommentsOptions = {},
 ): ParsedComments {
+  if (options.plain)
+    return parsePlainComments(lines)
+
   const out: ParsedComments = []
 
   for (const line of lines) {
@@ -185,6 +219,219 @@ export function parseComments(
   }
 
   return out
+}
+
+/**
+ * Parse notations from untokenized lines (plain text, `ansi`, or `theme: 'none'`).
+ *
+ * Notations must sit at the end of the line (either inside a trailing block comment,
+ * preceded by a line comment prefix, or bare without a prefix) so literal notation
+ * text in the middle of a line is left untouched.
+ */
+function parsePlainComments(lines: Element[]): ParsedComments {
+  const out: ParsedComments = []
+
+  for (const line of lines) {
+    const tokens = line.children.filter((i): i is Element => i.type === 'element')
+    if (!tokens.length)
+      continue
+
+    let index = tokens.length - 1
+    while (index >= 0 && isWhitespaceToken(tokens[index]))
+      index--
+    if (index < 0)
+      continue
+
+    const token = tokens[index]
+    const head = token.children[0]
+    if (head?.type !== 'text' || token.children.length !== 1)
+      continue
+
+    const text = head.value
+    const block = matchPlainBlockComment(text)
+    let regionStart: number
+    let prefix: { index: number, value: string } | undefined
+
+    if (block) {
+      regionStart = block.index
+    }
+    else {
+      const run = findPlainNotationRun(text)
+      if (!run)
+        continue
+      const before = text.slice(0, run.start)
+      prefix = matchPlainCommentPrefix(before)
+      regionStart = prefix ? prefix.index : run.start
+    }
+
+    const rawBefore = text.slice(0, regionStart)
+    const isLineCommentOnly = rawBefore.trim().length === 0
+      && tokens.slice(0, index).every(isWhitespaceToken)
+
+    if (isLineCommentOnly) {
+      const info: [prefix: string, content: string, suffix?: string] = block
+        ? [rawBefore + block.prefix, block.content, block.suffix]
+        : prefix
+          ? [
+              rawBefore + prefix.value,
+              text.slice(prefix.index + prefix.value.length),
+            ]
+          : [
+              rawBefore,
+              text.slice(regionStart),
+            ]
+
+      out.push({
+        info,
+        line,
+        token,
+        isLineCommentOnly: true,
+        isJsxStyle: false,
+      })
+      continue
+    }
+
+    const content = rawBefore.trimEnd()
+    const sepSpace = rawBefore.slice(content.length)
+    const commentText = text.slice(content.length)
+    const info: [prefix: string, content: string, suffix?: string] = block
+      ? [sepSpace + block.prefix, block.content, block.suffix]
+      : prefix
+        ? [
+            sepSpace + prefix.value,
+            text.slice(prefix.index + prefix.value.length),
+          ]
+        : ['', commentText]
+
+    if (content.length === 0) {
+      out.push({
+        info,
+        line,
+        token,
+        isLineCommentOnly: false,
+        isJsxStyle: false,
+      })
+      continue
+    }
+
+    const commentToken: Element = {
+      ...token,
+      children: [
+        { type: 'text', value: commentText },
+      ],
+    }
+
+    head.value = content
+    line.children.splice(line.children.indexOf(token) + 1, 0, commentToken)
+    out.push({
+      info,
+      line,
+      token: commentToken,
+      isLineCommentOnly: false,
+      isJsxStyle: false,
+    })
+  }
+
+  return out
+}
+
+/**
+ * Match a trailing block comment (`/* ... *\/` or `<!-- ... -->`) whose body
+ * contains only a notation run.
+ */
+function matchPlainBlockComment(text: string): {
+  index: number
+  prefix: string
+  content: string
+  suffix: string
+} | undefined {
+  const trimmedEnd = text.trimEnd()
+  const trailingSpace = text.slice(trimmedEnd.length)
+
+  let open: string
+  let close: string
+  if (trimmedEnd.endsWith('-->')) {
+    open = '<!--'
+    close = '-->'
+  }
+  else if (trimmedEnd.endsWith('*/')) {
+    open = '/*'
+    close = '*/'
+  }
+  else {
+    return undefined
+  }
+
+  const closeIndex = trimmedEnd.length - close.length
+  const openIndex = trimmedEnd.lastIndexOf(open, closeIndex - 1)
+  if (openIndex === -1)
+    return undefined
+
+  const inner = trimmedEnd.slice(openIndex + open.length, closeIndex)
+  if (inner.includes(close))
+    return undefined
+
+  const run = findPlainNotationRun(inner)
+  if (!run || inner.slice(0, run.start).trim().length > 0)
+    return undefined
+
+  return {
+    index: openIndex,
+    prefix: open,
+    content: inner,
+    suffix: close + trailingSpace,
+  }
+}
+
+/**
+ * Find the contiguous run of `[!code ...]` notations at the end of a string.
+ */
+function findPlainNotationRun(text: string): { start: number } | undefined {
+  const markers: { start: number, end: number }[] = []
+
+  RE_PLAIN_NOTATION.lastIndex = 0
+  let match = RE_PLAIN_NOTATION.exec(text)
+  while (match) {
+    markers.push({ start: match.index, end: match.index + match[0].length })
+    match = RE_PLAIN_NOTATION.exec(text)
+  }
+
+  if (markers.length === 0)
+    return undefined
+
+  const last = markers[markers.length - 1]
+  if (text.slice(last.end).trim().length > 0)
+    return undefined
+
+  let start = last.start
+  for (let i = markers.length - 2; i >= 0; i--) {
+    if (text.slice(markers[i].end, start).trim().length > 0)
+      break
+    start = markers[i].start
+  }
+
+  return { start }
+}
+
+/**
+ * Match a line-comment prefix immediately preceding a plain-text notation.
+ */
+function matchPlainCommentPrefix(text: string): { index: number, value: string } | undefined {
+  const match = RE_PLAIN_COMMENT_PREFIX.exec(text)
+  if (!match)
+    return undefined
+
+  if (match.index > 0 && !/\s/.test(text[match.index - 1]))
+    return undefined
+
+  return { index: match.index, value: match[1] }
+}
+
+function isWhitespaceToken(token: Element): boolean {
+  const text = token.children[0]
+  return token.children.length === 1
+    && text?.type === 'text'
+    && text.value.trim().length === 0
 }
 
 function matchSplitHtmlComment(elements: ElementContent[], end: number): {
