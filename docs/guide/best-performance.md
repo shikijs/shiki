@@ -92,6 +92,8 @@ Check the [RegExp Engines](/guide/regex-engines) guide for more details.
 
 Some grammars get much slower on very long lines, such as minified code or large literals. To prevent a single line from blocking highlighting, Shiki stops tokenizing a line after 500ms (the `tokenizeTimeLimit` option). No error or warning is raised, and the remainder of that line is left without further tokenization. Because the incomplete grammar state is passed to the next line, multi-line constructs (such as strings or block comments) on the timed-out line can also affect following lines.
 
+The limit is checked between regex searches, including the searches that tokenize the inside of captures. A single search that is already running can't be interrupted, so a pattern with catastrophic backtracking can still take longer than the limit on some inputs. If you highlight untrusted input, also set `tokenizeMaxLineLength` (see below), or highlight in a [worker](#use-workers) that you terminate when it doesn't answer in time.
+
 The limit is wall-clock time. If you highlight on a busy machine (for example during a parallel build), lines that are normally fast can reach it and lose highlighting. If that happens, increase the limit:
 
 ```ts
