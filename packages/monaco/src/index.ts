@@ -71,10 +71,18 @@ export function textmateThemeToMonacoTheme(theme: ThemeRegistrationResolved): Mo
       .map(([key, value]) => [key, `#${normalizeColor(value)}`]),
   )
 
+  const isHighContrast = theme.name?.toLowerCase().includes('high-contrast')
+  let base: MonacoTheme['base'] = theme.type === 'light'
+    ? 'vs'
+    : 'vs-dark'
+  if (isHighContrast) {
+    base = theme.type === 'light'
+      ? 'hc-light'
+      : 'hc-black'
+  }
+
   return {
-    base: theme.type === 'light'
-      ? 'vs'
-      : 'vs-dark',
+    base,
     inherit: false,
     colors,
     rules,
