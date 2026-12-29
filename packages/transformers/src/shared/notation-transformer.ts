@@ -1,7 +1,7 @@
 import type { ShikiTransformer, ShikiTransformerContext } from '@shikijs/core'
 import type { Element, Text } from 'hast'
 import type { ParsedComments } from './parse-comments'
-import { parseComments, v1ClearEndCommentPrefix, v3ClearEndCommentPrefix } from './parse-comments'
+import { isPlainTextOptions, parseComments, v1ClearEndCommentPrefix, v3ClearEndCommentPrefix } from './parse-comments'
 
 const RE_NOTATION = /#?\s*\[!code\b(?:\\.|[^\]])*\]/gi
 
@@ -55,7 +55,14 @@ export function createCommentNotationTransformer(
         _shiki_notation_keep_empty_lines?: Set<Element>
       }
 
-      data._shiki_notation ??= parseComments(lines, ['jsx', 'tsx'].includes(this.options.lang), matchAlgorithm)
+      data._shiki_notation ??= parseComments(
+        lines,
+        ['jsx', 'tsx'].includes(this.options.lang),
+        matchAlgorithm,
+        {
+          plain: isPlainTextOptions(this.options),
+        },
+      )
       const parsed = data._shiki_notation
 
       for (const comment of parsed) {

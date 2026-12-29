@@ -116,6 +116,21 @@ const html = await codeToHtml(code, {
 })
 ```
 
+## Plain Text
+
+Notation transformers also work in plain text and untokenized blocks (`text`, `plaintext`, `txt`, `plain`, `ansi`, or `theme: 'none'`). Notations must appear at the end of the line and may be preceded by a line comment prefix (`//`, `#`, `;`, `;;`, `%`, `%%`, or `--`), wrapped in a trailing block comment (`/* ... */` or `<!-- ... -->`), or written without any comment prefix:
+
+````md
+```txt
+foo // [!code --]
+bar [!code ++]
+```
+````
+
+Literal notations that are not at the end of the line are left untouched. To display a literal notation at the end of a line, use [`transformerRemoveNotationEscape`](#transformerremovenotationescape).
+
+Because plain text has no comment grammar, editor region comments (`#region` / `#endregion`) and trailing fold labels are only matched in tokenized languages.
+
 ## Transformers
 
 ### `transformerNotationDiff`

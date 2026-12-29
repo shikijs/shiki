@@ -2,7 +2,7 @@ import type { ShikiTransformer } from '@shikijs/types'
 import type { Element, ElementContent } from 'hast'
 import type { NotationTransformerOptions } from '../shared/notation-transformer'
 import type { ParsedComments } from '../shared/parse-comments'
-import { parseComments, v1ClearEndCommentPrefix, v3ClearEndCommentPrefix } from '../shared/parse-comments'
+import { isPlainTextOptions, parseComments, v1ClearEndCommentPrefix, v3ClearEndCommentPrefix } from '../shared/parse-comments'
 
 const RE_NOTATION = /#?\s*\[!code\b(?:\\.|[^\]])*\]/gi
 const RE_NEXT_NOTATION = /#?[ \t]*\[!code\b/i
@@ -176,7 +176,14 @@ export function transformerNotationFold(
         _shiki_notation_keep_empty_lines?: Set<Element>
       }
 
-      data._shiki_notation ??= parseComments(lines, ['jsx', 'tsx'].includes(this.options.lang), matchAlgorithm)
+      data._shiki_notation ??= parseComments(
+        lines,
+        ['jsx', 'tsx'].includes(this.options.lang),
+        matchAlgorithm,
+        {
+          plain: isPlainTextOptions(this.options),
+        },
+      )
       const parsed = data._shiki_notation
 
       const openShiki: OpenFold[] = []
