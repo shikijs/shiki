@@ -172,33 +172,11 @@ function _tokenizeWithTheme(
       ).stateStack
       : INITIAL
 
-  // Build theme settings selectors once outside the line/token loop when full explanation is requested
-  let themeSettingsSelectors: ThemeSettingsSelectors[] | undefined
-  if (includeExplanation && includeExplanation !== 'tokenType' && includeExplanation !== 'scopeName') {
-    themeSettingsSelectors = []
-    for (const setting of theme.settings) {
-      let selectors: string[]
-      switch (typeof setting.scope) {
-        case 'string':
-          selectors = setting.scope.split(RE_COMMA).map(scope => scope.trim())
-          break
-        case 'object':
-          selectors = setting.scope
-          break
-        default:
-          continue
-      }
-
-      themeSettingsSelectors.push({
-        settings: setting,
-        selectors: selectors.map(selector => selector.split(RE_SPACE)),
-      })
-    }
-  }
-
   const len = lines.length
   const final: ThemedToken[][] = []
-  const needScopes = !!(includeExplanation && includeExplanation !== 'tokenType')
+  const explainScopes = includeExplanation && includeExplanation !== 'tokenType'
+    ? createScopesExplainer(theme, includeExplanation)
+    : undefined
 
   for (let i = 0; i < len; i++) {
     const lineEntry = lines[i]
@@ -225,7 +203,7 @@ function _tokenizeWithTheme(
     let tokensWithScopes
     let tokensWithScopesIndex = 0
 
-    if (needScopes) {
+    if (explainScopes) {
       const resultWithScopes = grammar.tokenizeLine(line, stateStack, tokenizeTimeLimit)
       tokensWithScopes = resultWithScopes.tokens
     }
@@ -259,7 +237,7 @@ function _tokenizeWithTheme(
       if (includeExplanation === 'tokenType') {
         token.type = EncodedTokenMetadata.getTokenType(metadata)
       }
-      else if (includeExplanation) {
+      else if (explainScopes) {
         token.explanation = []
         let offset = 0
         while (startIndex + offset < nextStartIndex) {
@@ -272,14 +250,7 @@ function _tokenizeWithTheme(
           offset += tokenWithScopesText.length
           token.explanation.push({
             content: tokenWithScopesText,
-            scopes: includeExplanation === 'scopeName'
-              ? explainThemeScopesNameOnly(
-                  tokenWithScopes.scopes,
-                )
-              : explainThemeScopesFull(
-                  themeSettingsSelectors!,
-                  tokenWithScopes.scopes,
-                ),
+            scopes: explainScopes(tokenWithScopes.scopes),
           })
 
           tokensWithScopesIndex += 1
@@ -296,6 +267,39 @@ function _tokenizeWithTheme(
     tokens: final,
     stateStack,
   }
+}
+
+/**
+ * Create a function that explains the scopes of a token, with the matching settings of `theme`
+ * unless only the scope names are requested.
+ */
+export function createScopesExplainer(
+  theme: ThemeRegistrationResolved,
+  includeExplanation: true | 'scopeName',
+): (scopes: string[]) => ThemedTokenScopeExplanation[] {
+  if (includeExplanation === 'scopeName')
+    return explainThemeScopesNameOnly
+
+  const themeSettingsSelectors: ThemeSettingsSelectors[] = []
+  for (const setting of theme.settings) {
+    let selectors: string[]
+    switch (typeof setting.scope) {
+      case 'string':
+        selectors = setting.scope.split(RE_COMMA).map(scope => scope.trim())
+        break
+      case 'object':
+        selectors = setting.scope
+        break
+      default:
+        continue
+    }
+
+    themeSettingsSelectors.push({
+      settings: setting,
+      selectors: selectors.map(selector => selector.split(RE_SPACE)),
+    })
+  }
+  return scopes => explainThemeScopesFull(themeSettingsSelectors, scopes)
 }
 
 function explainThemeScopesNameOnly(
