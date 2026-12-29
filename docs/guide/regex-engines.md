@@ -89,6 +89,10 @@ const jsEngine = createJavaScriptRegexEngine({
 
 Instead of compiling regular expressions on-the-fly, we also provide pre-compiled languages for the JavaScript engine to further reduce startup time.
 
+::: warning
+While dynamic `end`/`while` backreference patterns are now compiled at runtime, pre-compiled languages still have a [known issue](https://github.com/shikijs/shiki/issues/918) with some grammars that rely on `\A`/`\G` anchors (such as HTML `<style>` blocks or shellscript heredocs), which may highlight differently from `@shikijs/langs`.
+:::
+
 ::: info
 Pre-compiled languages require support for RegExp UnicodeSets (the `v` flag), which requires ES2024 or Node.js 20+, and may not work in older environments. [Can I use](https://caniuse.com/mdn-javascript_builtins_regexp_unicodesets).
 :::

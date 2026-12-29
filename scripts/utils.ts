@@ -1,13 +1,4 @@
-export type GrammarPatternType
-  = | 'foldingStartMarker'
-    | 'foldingStopMarker'
-    | 'firstLineMatch'
-    | 'match'
-    | 'begin'
-    | 'end'
-    | 'while'
-
-const PATTERN_KEYS: GrammarPatternType[] = [
+const PATTERN_KEYS = [
   'foldingStartMarker',
   'foldingStopMarker',
   'firstLineMatch',
@@ -15,7 +6,9 @@ const PATTERN_KEYS: GrammarPatternType[] = [
   'begin',
   'end',
   'while',
-]
+] as const
+
+export type GrammarPatternType = (typeof PATTERN_KEYS)[number]
 
 export function traverseGrammarPatterns(
   a: any,
