@@ -85,7 +85,7 @@ export class GrammarState implements GrammarStateInterface {
   }
 
   getScopes(theme: string = this.theme): string[] {
-    return getScopes(this._stacks[theme] as StateStackImpl)
+    return getScopes(this._stacks[theme] as StateStackImpl | undefined)
   }
 
   toJSON(): {
@@ -103,15 +103,15 @@ export class GrammarState implements GrammarStateInterface {
   }
 }
 
-function getScopes(stack: StateStackImpl): string[] {
+function getScopes(stack: StateStackImpl | undefined): string[] {
   const scopes: string[] = []
   const visited = new Set<StateStackImpl>()
 
-  function pushScope(stack: StateStackImpl): void {
-    if (visited.has(stack))
+  function pushScope(stack: StateStackImpl | undefined): void {
+    if (!stack || visited.has(stack))
       return
     visited.add(stack)
-    const name = stack?.nameScopesList?.scopeName
+    const name = stack.nameScopesList?.scopeName
     if (name)
       scopes.push(name)
     if (stack.parent)
