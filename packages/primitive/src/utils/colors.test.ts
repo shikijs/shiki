@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { resolveColorReplacements } from './colors'
+import { applyColorReplacements, resolveColorReplacements } from './colors'
 
 it('resolveColorReplacements', async () => {
   expect(resolveColorReplacements('nord', {
@@ -23,4 +23,19 @@ it('resolveColorReplacements', async () => {
       '#ffffff': '#000000',
     },
   )
+})
+
+it('resolveColorReplacements matches color keys case-insensitively', () => {
+  const replacements = resolveColorReplacements(
+    { name: 'nord', colorReplacements: { '#D8DEE9': '#000000' } } as any,
+    {
+      colorReplacements: {
+        '#ABCABC': '#111111',
+        'nord': { '#ECEFF4': '#222222' },
+      },
+    },
+  )
+  expect(applyColorReplacements('#d8dee9', replacements)).toBe('#000000')
+  expect(applyColorReplacements('#abcabc', replacements)).toBe('#111111')
+  expect(applyColorReplacements('#ECEFF4', replacements)).toBe('#222222')
 })
