@@ -57,6 +57,9 @@ export function transformerRenderWhitespace(
     name: '@shikijs/transformers:render-whitespace',
     // We use `root` hook here to ensure it runs after all other transformers
     root(root) {
+      if (!root.children.length)
+        return
+
       const pre = root.children[0] as Element
       const code = pre.tagName === 'pre'
         ? pre.children[0] as Element
@@ -78,7 +81,7 @@ export function transformerRenderWhitespace(
             return token
 
           const node = token.children[0]
-          if (node.type !== 'text' || !node.value)
+          if (node?.type !== 'text' || !node.value)
             return token
 
           // Split by whitespaces
