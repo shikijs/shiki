@@ -1,4 +1,4 @@
-import { createHighlighter } from 'shiki'
+import { codeToHtml, createHighlighter } from 'shiki'
 import { expect, it } from 'vitest'
 import { transformerRenderWhitespace } from '../src/transformers/render-whitespace'
 
@@ -56,4 +56,30 @@ it('transformerRenderWhitespace', async () => {
       <span style="--shiki-dark:#C98A7D;--shiki-light:#B56959;--shiki-nord:#A3BE8C">foo</span>
       <span style="--shiki-dark:#C98A7D77;--shiki-light:#B5695977;--shiki-nord:#ECEFF4">\`</span>"
     `)
+})
+
+it('preserves empty inline output', async () => {
+  const options = { lang: 'js', theme: 'nord', structure: 'inline' } as const
+  expect(await codeToHtml('', options)).toBe('')
+  expect(await codeToHtml('', {
+    ...options,
+    transformers: [
+      transformerRenderWhitespace(),
+    ],
+  })).toBe('')
+})
+
+it('preserves inline line breaks while marking whitespace between them', async () => {
+  const html = await codeToHtml('\na\t  b\n', {
+    lang: 'js',
+    theme: 'nord',
+    structure: 'inline',
+    transformers: [
+      transformerRenderWhitespace(),
+    ],
+  })
+
+  expect(html.replace(/<\/?span\b[^>]*>/g, '')).toBe('<br>a\t  b<br>')
+  expect(html).toContain('<span class="tab">\t</span>')
+  expect(html).toContain('<span class="space"> </span>'.repeat(2))
 })
