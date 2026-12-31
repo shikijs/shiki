@@ -4,7 +4,7 @@
   --twoslash-underline-color: currentColor;
   --twoslash-highlighted-border: #c37d0d50;
   --twoslash-highlighted-bg: #c37d0d20;
-  --twoslash-popup-bg: #f8f8f8;
+  --twoslash-popup-bg-fallback: #f8f8f8;
   --twoslash-popup-color: inherit;
   --twoslash-popup-shadow: rgba(0, 0, 0, 0.08) 0px 1px 4px;
   --twoslash-docs-color: #888;
@@ -24,6 +24,22 @@
   --twoslash-tag-warn-bg: var(--twoslash-warn-bg);
   --twoslash-tag-annotate-color: #1ba673;
   --twoslash-tag-annotate-bg: #1ba67320;
+}
+
+.dark,
+[data-theme='dark'] {
+  --twoslash-popup-bg-fallback: #1e1e1e;
+}
+
+.twoslash {
+  --twoslash-popup-bg-fallback: var(--twoslash-theme-bg, var(--shiki-light-bg, #f8f8f8));
+}
+
+.dark .twoslash,
+.twoslash.dark,
+[data-theme='dark'] .twoslash,
+.twoslash[data-theme='dark'] {
+  --twoslash-popup-bg-fallback: var(--shiki-dark-bg, var(--twoslash-theme-bg, #1e1e1e));
 }
 
 /* Respect people's wishes to not have animations */
@@ -51,7 +67,7 @@
   display: inline-flex;
   flex-direction: column;
   transform: translateY(1.1em);
-  background: var(--twoslash-popup-bg);
+  background: var(--twoslash-popup-bg, var(--twoslash-popup-bg-fallback));
   color: var(--twoslash-popup-color);
   border: 1px solid var(--twoslash-border-color);
   transition: opacity 0.3s;
@@ -86,7 +102,7 @@
   left: 1em;
   border-top: 1px solid var(--twoslash-border-color);
   border-right: 1px solid var(--twoslash-border-color);
-  background: var(--twoslash-popup-bg);
+  background: var(--twoslash-popup-bg, var(--twoslash-popup-bg-fallback));
   transform: rotate(-45deg);
   width: 6px;
   height: 6px;
@@ -185,7 +201,7 @@
   display: inline-block;
   z-index: 8;
   box-shadow: var(--twoslash-popup-shadow);
-  background: var(--twoslash-popup-bg);
+  background: var(--twoslash-popup-bg, var(--twoslash-popup-bg-fallback));
   border: 1px solid var(--twoslash-border-color);
 }
 

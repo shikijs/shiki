@@ -19,6 +19,9 @@ export * from './renderer-rich'
 export * from './types'
 
 const RE_TWOSLASH = /\btwoslash\b/
+const RE_BG_COLOR = /(?:^|;)\s*background-color\s*:\s*([^;]+)/i
+const RE_TWOSLASH_THEME_BG = /(?:^|;)\s*--twoslash-theme-bg\s*:/
+const RE_TRAILING_SEMICOLONS = /;+\s*$/
 
 // internal
 type _CacheableTwoslashShikiFunction = (code: string, lang?: string, options?: TwoslashExecuteOptions, meta?: ShikiTransformerContextMeta) => TwoslashShikiReturn
@@ -163,6 +166,11 @@ export function createTransformerFactory(
         if (!twoslash)
           return
         this.addClassToHast(pre, 'twoslash lsp')
+        if (typeof pre.properties.style === 'string' && !RE_TWOSLASH_THEME_BG.test(pre.properties.style)) {
+          const bg = pre.properties.style.match(RE_BG_COLOR)?.[1]?.trim()
+          if (bg && bg.toLowerCase() !== 'transparent')
+            pre.properties.style = `${pre.properties.style.replace(RE_TRAILING_SEMICOLONS, '')};--twoslash-theme-bg:${bg}`
+        }
       },
       code(codeEl) {
         const twoslash = map.get(this.meta)
