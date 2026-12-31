@@ -37,6 +37,16 @@ describe('codeToANSI', () => {
     expect(output).toContain('# hi')
   })
 
+  it.each([
+    ['vitesse-dark', '94;64;58'], // #C98A7D77 over black
+    ['vitesse-light', '220;185;178'], // #B5695977 over white
+  ] as const)('blends translucent string delimiters in %s', async (theme, rgb) => {
+    const { codeToANSI } = await importCodeToANSI()
+    const output = await codeToANSI('"hi"', 'javascript', theme)
+
+    expect(output).toContain(`${TRUECOLOR_FOREGROUND}${rgb}m"`)
+  })
+
   it('emits plain text when the caller asks for no color', async () => {
     vi.stubEnv('NO_COLOR', '1')
     vi.stubEnv('FORCE_COLOR', undefined)
