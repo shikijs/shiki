@@ -22,12 +22,7 @@ function hexToRgba(hex: string): { r: number, g: number, b: number, a: number } 
 
 function RgbToHex(r: number, g: number, b: number): string {
   return [r, g, b]
-    .map((x) => {
-      const hex = x.toString(16)
-      return hex.length === 1
-        ? `0${hex}`
-        : hex
-    })
+    .map(x => Math.min(255, Math.max(0, Math.round(x))).toString(16).padStart(2, '0'))
     .join('')
 }
 
