@@ -12,4 +12,4 @@ A beautiful syntax highlighter based on TextMate grammars, accurate and powerful
 
 ## License
 
-[MIT](./LICENSE)
+[MIT](../../LICENSE)
