@@ -52,7 +52,7 @@ export function parseComments(
           return element
 
         const token = element.children[0]
-        if (token.type !== 'text')
+        if (token?.type !== 'text')
           return element
 
         const isLast = idx === line.children.length - 1
